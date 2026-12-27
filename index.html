@@ -163,13 +163,13 @@
         <span class="font-serif-title text-lg font-extrabold text-yellow-300 tracking-wide truncate">La Belote du Club</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button onclick="openSettingsModal()" class="flex items-center gap-1 bg-black/40 border border-yellow-400/40 px-2.5 py-1.5 rounded-xl text-xs font-extrabold text-yellow-200" title="Banque de jetons">
+        <button onclick="openSettingsTab()" class="flex items-center gap-1 bg-black/40 border border-yellow-400/40 px-2.5 py-1.5 rounded-xl text-xs font-extrabold text-yellow-200" title="Banque de jetons">
           <span>🪙</span>
           <span id="header-bankroll">1 500</span>
         </button>
-        <button onclick="manualSave()" class="btn-glass px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-100 flex items-center gap-1" title="Sauvegarder maintenant">
+        <button onclick="saveAndShareToDrive()" class="btn-glass px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-100 flex items-center gap-1" title="Sauvegarder et partager vers Google Drive">
           <span>💾</span>
-          <span class="hidden xs:inline sm:inline">Sauvegarder</span>
+          <span>Sauvegarder</span>
         </button>
       </div>
     </header>
@@ -199,14 +199,9 @@
 
           <div id="tables-list" class="flex flex-col gap-2.5"></div>
 
-          <div class="grid grid-cols-2 gap-2.5 pt-1">
-            <button onclick="openSettingsModal()" class="btn-glass py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 text-white">
-              <span>⚙️</span> Paramètres & Jetons
-            </button>
-            <button onclick="openRulesModal()" class="btn-glass py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 text-white">
-              <span>📖</span> Règles & Points
-            </button>
-          </div>
+          <button onclick="openRulesModal()" class="btn-glass w-full py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 text-white mt-1">
+            <span>📖</span> Règles & Points de la Belote
+          </button>
         </div>
       </section>
 
@@ -236,7 +231,12 @@
         <div id="stats-content" class="flex-1 custom-scroll flex flex-col gap-3 pb-2"></div>
       </section>
 
-      <!-- ÉCRAN 5 : TABLE DE JEU -->
+      <!-- ONGLET 5 : RÉGLAGES -->
+      <section id="screen-settings" class="hidden flex-1 flex-col p-3.5 overflow-hidden">
+        <div id="settings-content" class="flex-1 custom-scroll flex flex-col gap-3.5 pb-2"></div>
+      </section>
+
+      <!-- ÉCRAN 6 : TABLE DE JEU -->
       <section id="screen-game" class="hidden flex-1 flex-col overflow-hidden h-full">
         <div class="bg-black/40 border-b border-white/10 px-2 py-1.5 flex items-center justify-between gap-1.5 shrink-0">
           <div class="flex items-center gap-2 bg-black/35 px-2.5 py-1 rounded-xl border border-white/10">
@@ -353,22 +353,27 @@
       </section>
     </main>
 
-    <nav id="bottom-nav" class="bg-black/50 border-t border-white/12 px-2 py-1.5 grid grid-cols-4 gap-1.5 shrink-0 z-20">
+    <!-- BARRE DE NAVIGATION INFÉRIEURE (5 ONGLETS) -->
+    <nav id="bottom-nav" class="bg-black/50 border-t border-white/12 px-1.5 py-1.5 grid grid-cols-5 gap-1 shrink-0 z-20">
       <button id="nav-play" onclick="switchTab('screen-play')" class="nav-btn active flex flex-col items-center justify-center py-1.5 rounded-xl border border-transparent text-emerald-100/80 transition">
-        <span class="text-lg leading-none">🃏</span>
-        <span class="text-[11px] font-bold mt-0.5">Jouer</span>
+        <span class="text-base leading-none">🃏</span>
+        <span class="text-[10px] font-bold mt-0.5">Jouer</span>
       </button>
       <button id="nav-tournaments" onclick="switchTab('screen-tournaments')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl border border-transparent text-emerald-100/80 transition">
-        <span class="text-lg leading-none">🏆</span>
-        <span class="text-[11px] font-bold mt-0.5">Tournois</span>
+        <span class="text-base leading-none">🏆</span>
+        <span class="text-[10px] font-bold mt-0.5">Tournois</span>
       </button>
       <button id="nav-players" onclick="switchTab('screen-players')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl border border-transparent text-emerald-100/80 transition">
-        <span class="text-lg leading-none">👥</span>
-        <span class="text-[11px] font-bold mt-0.5">Joueurs</span>
+        <span class="text-base leading-none">👥</span>
+        <span class="text-[10px] font-bold mt-0.5">Joueurs</span>
       </button>
       <button id="nav-stats" onclick="switchTab('screen-stats')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl border border-transparent text-emerald-100/80 transition">
-        <span class="text-lg leading-none">📊</span>
-        <span class="text-[11px] font-bold mt-0.5">Stats</span>
+        <span class="text-base leading-none">📊</span>
+        <span class="text-[10px] font-bold mt-0.5">Stats</span>
+      </button>
+      <button id="nav-settings" onclick="switchTab('screen-settings')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl border border-transparent text-emerald-100/80 transition">
+        <span class="text-base leading-none">⚙️</span>
+        <span class="text-[10px] font-bold mt-0.5">Réglages</span>
       </button>
     </nav>
 
@@ -473,7 +478,7 @@ const NON_TRUMP_POINTS = { '7': 0, '8': 0, '9': 0, 'V': 2, 'D': 3, 'R': 4, '10':
 const SPEED_MS = { slow: 1550, normal: 920, fast: 460 };
 
 /* ============================================================================
-2. STOCKAGE LOCAL & PARTAGE GOOGLE DRIVE
+2. STOCKAGE LOCAL & SAUVEGARDE UNIFIÉE (LOCAL + PARTAGE GOOGLE DRIVE)
    ============================================================================ */
 const STORAGE_KEY = 'belote_du_club_v2';
 
@@ -545,43 +550,29 @@ function saveAppData(showToastMsg = false) {
       const mm = String(now.getMinutes()).padStart(2, '0');
       showToast(`Sauvegardé à ${hh}:${mm}`);
     }
+    return true;
   } catch (e) {
     if (showToastMsg) showToast('Erreur de sauvegarde locale');
+    return false;
   }
 }
 
-function manualSave() { saveAppData(true); }
-
-let toastTimer = null;
-function showToast(msg) {
-  const el = document.getElementById('toast-box');
-  el.textContent = msg;
-  el.classList.remove('hidden');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
-}
-
-function formatChips(n) { return Number(n || 0).toLocaleString('fr-FR'); }
-function updateHeaderBankroll() {
-  const el = document.getElementById('header-bankroll');
-  if (el) el.textContent = formatChips(appData.bankroll);
-}
-
-function buildBackupFile() {
+// Bouton unique : sauvegarde locale + partage direct vers Google Drive
+async function saveAndShareToDrive() {
   saveAppData(false);
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+
   const payload = {
     app: 'La Belote du Club',
-    exportedAt: new Date().toISOString(),
+    exportedAt: now.toISOString(),
     data: appData
   };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const filename = 'belote-du-club-sauvegarde.json';
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const file = new File([blob], filename, { type: 'application/json' });
-  return { blob, file, filename };
-}
 
-async function shareToGoogleDrive() {
-  const { blob, file, filename } = buildBackupFile();
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({
@@ -589,12 +580,16 @@ async function shareToGoogleDrive() {
         text: 'Enregistrer dans Google Drive',
         files: [file]
       });
-      showToast('Partage envoyé (choisissez Drive)');
+      showToast(`Sauvegardé (${hh}:${mm}) et partagé`);
       return;
     } catch (err) {
-      if (err && err.name === 'AbortError') return;
+      if (err && err.name === 'AbortError') {
+        showToast(`Sauvegardé sur l'appareil (${hh}:${mm})`);
+        return;
+      }
     }
   }
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -603,7 +598,22 @@ async function shareToGoogleDrive() {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  showToast('Fichier téléchargé : ouvrez-le vers Drive');
+  showToast(`Sauvegardé (${hh}:${mm}) — fichier prêt pour Drive`);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast-box');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+function formatChips(n) { return Number(n || 0).toLocaleString('fr-FR'); }
+function updateHeaderBankroll() {
+  const el = document.getElementById('header-bankroll');
+  if (el) el.textContent = formatChips(appData.bankroll);
 }
 
 function triggerImportFile() { document.getElementById('import-file-input').click(); }
@@ -627,7 +637,7 @@ function handleImportFile(event) {
       updateHeaderBankroll();
       closeModal();
       switchTab('screen-play');
-      showToast('Sauvegarde importée avec succès');
+      showToast('Sauvegarde restaurée avec succès');
     } catch (e) {
       showToast('Impossible de lire ce fichier');
     }
@@ -684,14 +694,14 @@ function playSound(type) {
 }
 
 /* ============================================================================
-4. NAVIGATION ENTRE ONGLETS
+4. NAVIGATION ENTRE ONGLETS (5 ONGLETS + TABLE DE JEU)
    ============================================================================ */
 let currentTab = 'screen-play';
 let currentPlayerFilter = 'all';
 
 function switchTab(screenId) {
   currentTab = screenId;
-  ['screen-play', 'screen-tournaments', 'screen-players', 'screen-stats', 'screen-game'].forEach(id => {
+  ['screen-play', 'screen-tournaments', 'screen-players', 'screen-stats', 'screen-settings', 'screen-game'].forEach(id => {
     const el = document.getElementById(id);
     if (id === screenId) { el.classList.remove('hidden'); el.classList.add('flex'); }
     else { el.classList.add('hidden'); el.classList.remove('flex'); }
@@ -701,14 +711,31 @@ function switchTab(screenId) {
     nav.classList.add('hidden');
   } else {
     nav.classList.remove('hidden');
-    ['nav-play', 'nav-tournaments', 'nav-players', 'nav-stats'].forEach(n => document.getElementById(n).classList.remove('active'));
-    const map = { 'screen-play': 'nav-play', 'screen-tournaments': 'nav-tournaments', 'screen-players': 'nav-players', 'screen-stats': 'nav-stats' };
+    ['nav-play', 'nav-tournaments', 'nav-players', 'nav-stats', 'nav-settings'].forEach(n => document.getElementById(n).classList.remove('active'));
+    const map = {
+      'screen-play': 'nav-play',
+      'screen-tournaments': 'nav-tournaments',
+      'screen-players': 'nav-players',
+      'screen-stats': 'nav-stats',
+      'screen-settings': 'nav-settings'
+    };
     if (map[screenId]) document.getElementById(map[screenId]).classList.add('active');
   }
   if (screenId === 'screen-play') renderPlayScreen();
   if (screenId === 'screen-tournaments') renderTournamentsScreen();
   if (screenId === 'screen-players') renderPlayersList();
   if (screenId === 'screen-stats') renderStatsScreen();
+  if (screenId === 'screen-settings') renderSettingsScreen();
+}
+
+function openSettingsTab() {
+  if (currentTab === 'screen-game' && game) {
+    saveAppData(false);
+    clearAllTimers();
+    game = null;
+  }
+  closeModal();
+  switchTab('screen-settings');
 }
 
 /* ============================================================================
@@ -1200,7 +1227,92 @@ function confirmResetStats() {
 }
 
 /* ============================================================================
-9. MOTEUR DE BELOTE CLASSIQUE FRANÇAISE
+9. ONGLET RÉGLAGES (DÉDIÉ, SANS PARAMÉTRAGE PWA)
+   ============================================================================ */
+function renderSettingsScreen() {
+  const s = appData.settings;
+  const resumeBtn = appData.savedGame
+    ? `<button onclick="resumeSavedGame()" class="btn-gold w-full py-3 px-4 rounded-2xl font-extrabold text-sm flex items-center justify-between">
+         <span>▶️ Reprendre ma partie en cours</span><span>›</span>
+       </button>`
+    : '';
+
+  document.getElementById('settings-content').innerHTML = `
+    <h2 class="font-serif-title text-xl font-bold text-yellow-300 px-0.5">Réglages</h2>
+    ${resumeBtn}
+
+    <div class="bg-black/30 p-3.5 rounded-2xl border border-yellow-400/35">
+      <div class="flex items-center justify-between mb-2.5">
+        <span class="font-bold text-yellow-200 text-sm">Banque de jetons</span>
+        <span class="font-extrabold text-lg text-yellow-300">🪙 ${formatChips(appData.bankroll)}</span>
+      </div>
+      <button onclick="rechargeChips(1000); renderSettingsScreen();" class="btn-gold w-full py-3 rounded-xl font-extrabold text-xs">
+        🪙 Recharger la bankroll (+1 000 jetons)
+      </button>
+    </div>
+
+    <div class="bg-black/30 p-3.5 rounded-2xl border border-white/15 flex flex-col gap-2.5 text-xs">
+      <div>
+        <div class="font-bold text-emerald-200 text-sm">Sauvegarde</div>
+        <p class="text-[11px] text-emerald-100/75 mt-0.5">Enregistre vos parties et ouvre le partage vers Google Drive en un seul clic.</p>
+      </div>
+      <button onclick="saveAndShareToDrive()" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">
+        💾 Sauvegarder vers Google Drive
+      </button>
+      <button onclick="triggerImportFile()" class="btn-glass w-full py-2.5 rounded-xl font-bold text-emerald-100">
+        ⬆️ Restaurer une sauvegarde (.json)
+      </button>
+    </div>
+
+    <div class="bg-black/30 p-3.5 rounded-2xl border border-white/15 flex flex-col gap-3.5 text-xs">
+      <div class="font-bold text-emerald-200 text-sm">Confort de jeu</div>
+
+      <div>
+        <div class="font-semibold text-emerald-100 mb-1.5">Vitesse des autres joueurs</div>
+        <div class="grid grid-cols-3 gap-2">
+          ${[{ k: 'slow', l: 'Lent' }, { k: 'normal', l: 'Normal' }, { k: 'fast', l: 'Rapide' }].map(o => `
+            <button onclick="updateSetting('speed','${o.k}')" class="py-2.5 rounded-xl font-bold border ${s.speed === o.k ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">${o.l}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div>
+        <div class="font-semibold text-emerald-100 mb-1.5">Confirmation des cartes</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="updateSetting('confirmPlay', true)" class="py-2.5 rounded-xl font-bold border ${s.confirmPlay ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">2 appuis (Recommandé)</button>
+          <button onclick="updateSetting('confirmPlay', false)" class="py-2.5 rounded-xl font-bold border ${!s.confirmPlay ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">1 appui direct</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="font-semibold text-emerald-100 mb-1.5">Score des tables classiques</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="updateSetting('targetScore', 501)" class="py-2.5 rounded-xl font-bold border ${s.targetScore === 501 ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">501 points</button>
+          <button onclick="updateSetting('targetScore', 1001)" class="py-2.5 rounded-xl font-bold border ${s.targetScore === 1001 ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">1 001 points</button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between bg-black/25 p-3 rounded-xl border border-white/10">
+        <span class="font-bold text-white">🔊 Son discret des cartes</span>
+        <button onclick="updateSetting('sound', ${!s.sound})" class="px-3.5 py-1.5 rounded-lg font-extrabold ${s.sound ? 'bg-emerald-500 text-stone-900' : 'bg-stone-700 text-white'}">${s.sound ? 'Activé' : 'Désactivé'}</button>
+      </div>
+    </div>
+
+    <button onclick="openRulesModal()" class="btn-glass w-full py-3 rounded-xl font-bold text-xs text-white">
+      📖 Règles & Points de la Belote
+    </button>
+  `;
+}
+
+function updateSetting(key, val) {
+  appData.settings[key] = val;
+  saveAppData(false);
+  if (game) updateHandHint();
+  renderSettingsScreen();
+}
+
+/* ============================================================================
+10. MOTEUR DE BELOTE CLASSIQUE FRANÇAISE
    ============================================================================ */
 let sessionId = 0, activeTimers = [], game = null;
 function schedule(fn, ms) { const sid = sessionId; const t = setTimeout(() => { if (sid === sessionId) fn(); }, ms); activeTimers.push(t); return t; }
@@ -1438,7 +1550,7 @@ function recordGameEndStats(weWon) {
 }
 
 /* ============================================================================
-10. IA DES BOTS
+11. IA DES BOTS
    ============================================================================ */
 function evaluateHandForTrump(hand, suit, extraCard = null) {
   const cards = extraCard ? [...hand, extraCard] : hand, trumps = cards.filter(c => c.suit === suit);
@@ -1512,7 +1624,7 @@ function botPlayCard() {
 }
 
 /* ============================================================================
-11. RENDU DE LA TABLE DE JEU
+12. RENDU DE LA TABLE DE JEU
    ============================================================================ */
 function renderSeatsStatic() {
   for (let s = 1; s <= 3; s++) {
@@ -1610,84 +1722,10 @@ function renderBiddingControls() {
 }
 
 /* ============================================================================
-12. MODALES (SANS PARAMÉTRAGE PWA + PARTAGE GOOGLE DRIVE)
+13. MODALES (RÈGLES, DERNIER PLI, MENU DE TABLE, FIN DE DONNE / PARTIE)
    ============================================================================ */
 function openModal(html) { document.getElementById('modal-box').innerHTML = html; document.getElementById('modal-overlay').classList.remove('hidden'); }
 function closeModal() { document.getElementById('modal-overlay').classList.add('hidden'); }
-
-function openSettingsModal() {
-  const s = appData.settings;
-  const canShowInstallBtn = !isStandalone() && (deferredInstallPrompt || isIosSafari());
-
-  openModal(`
-    <div class="p-4 border-b border-white/10 flex items-center justify-between">
-      <h3 class="font-serif-title text-xl font-bold text-yellow-300">⚙️ Paramètres</h3>
-      <button onclick="closeModal()" class="text-white/70 text-xl font-bold px-2">✕</button>
-    </div>
-    <div class="p-4 custom-scroll flex flex-col gap-4 text-xs">
-      ${canShowInstallBtn ? `
-      <div class="bg-emerald-900/60 p-3 rounded-xl border border-yellow-400/50">
-        <div class="font-bold text-yellow-200 text-sm mb-1.5">Application sur l'écran d'accueil</div>
-        <button onclick="closeModal(); triggerPwaInstall();" class="btn-gold w-full py-2.5 rounded-xl font-extrabold text-xs">📲 Installer l'appli</button>
-      </div>` : ''}
-
-      <div class="bg-black/30 p-3 rounded-xl border border-yellow-400/35">
-        <div class="flex items-center justify-between mb-2">
-          <span class="font-bold text-yellow-200 text-sm">Banque de jetons</span>
-          <span class="font-extrabold text-base text-yellow-300">🪙 ${formatChips(appData.bankroll)}</span>
-        </div>
-        <button onclick="rechargeChips(1000); openSettingsModal();" class="btn-gold w-full py-2.5 rounded-xl font-extrabold text-xs">🪙 Recharger la bankroll (+1 000 jetons)</button>
-      </div>
-
-      <div class="bg-black/25 p-3 rounded-xl border border-white/10 flex flex-col gap-2">
-        <div class="font-bold text-emerald-200 text-sm">Sauvegarde</div>
-        <button onclick="manualSave()" class="btn-glass w-full py-2.5 rounded-xl font-bold text-white">💾 Sauvegarder sur cet appareil</button>
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="shareToGoogleDrive()" class="btn-gold py-2.5 rounded-xl font-extrabold text-xs">☁️ Partager vers Drive</button>
-          <button onclick="triggerImportFile()" class="btn-glass py-2.5 rounded-xl font-bold text-emerald-100">⬆️ Importer (.json)</button>
-        </div>
-      </div>
-
-      <div>
-        <div class="font-bold text-emerald-200 mb-1.5">Vitesse des autres joueurs</div>
-        <div class="grid grid-cols-3 gap-2">
-          ${[{ k: 'slow', l: 'Lent' }, { k: 'normal', l: 'Normal' }, { k: 'fast', l: 'Rapide' }].map(o => `<button onclick="updateSetting('speed','${o.k}')" class="py-2 rounded-xl font-bold border ${s.speed === o.k ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">${o.l}</button>`).join('')}
-        </div>
-      </div>
-
-      <div>
-        <div class="font-bold text-emerald-200 mb-1.5">Confirmation des cartes</div>
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="updateSetting('confirmPlay', true)" class="py-2 rounded-xl font-bold border ${s.confirmPlay ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">2 appuis (Recommandé)</button>
-          <button onclick="updateSetting('confirmPlay', false)" class="py-2 rounded-xl font-bold border ${!s.confirmPlay ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">1 appui direct</button>
-        </div>
-      </div>
-
-      <div>
-        <div class="font-bold text-emerald-200 mb-1.5">Score des tables classiques</div>
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="updateSetting('targetScore', 501)" class="py-2 rounded-xl font-bold border ${s.targetScore === 501 ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">501 points</button>
-          <button onclick="updateSetting('targetScore', 1001)" class="py-2 rounded-xl font-bold border ${s.targetScore === 1001 ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">1 001 points</button>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-between bg-black/25 p-3 rounded-xl border border-white/10">
-        <span class="font-bold text-white">🔊 Son discret des cartes</span>
-        <button onclick="updateSetting('sound', ${!s.sound})" class="px-3.5 py-1.5 rounded-lg font-extrabold ${s.sound ? 'bg-emerald-500 text-stone-900' : 'bg-stone-700 text-white'}">${s.sound ? 'Activé' : 'Désactivé'}</button>
-      </div>
-    </div>
-    <div class="p-3.5 border-t border-white/10">
-      <button onclick="closeModal()" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">Fermer</button>
-    </div>
-  `);
-}
-
-function updateSetting(key, val) {
-  appData.settings[key] = val; saveAppData(false);
-  if (game) updateHandHint();
-  if (currentTab === 'screen-play') renderPlayScreen();
-  openSettingsModal();
-}
 
 function openRulesModal() {
   openModal(`
@@ -1716,9 +1754,8 @@ function openGameMenuModal() {
   openModal(`
     <div class="p-4 border-b border-white/10 flex items-center justify-between"><h3 class="font-serif-title text-xl font-bold text-yellow-300">Menu de la table</h3><button onclick="closeModal()" class="text-white/70 text-xl font-bold px-2">✕</button></div>
     <div class="p-4 flex flex-col gap-2.5">
-      <button onclick="manualSave(); closeModal();" class="btn-glass w-full py-3 rounded-xl font-bold text-sm">💾 Sauvegarder la partie</button>
-      <button onclick="shareToGoogleDrive(); closeModal();" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">☁️ Partager vers Google Drive</button>
-      <button onclick="closeModal(); openSettingsModal();" class="btn-glass w-full py-3 rounded-xl font-bold text-sm">⚙️ Paramètres</button>
+      <button onclick="closeModal(); saveAndShareToDrive();" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">💾 Sauvegarder vers Google Drive</button>
+      <button onclick="openSettingsTab()" class="btn-glass w-full py-3 rounded-xl font-bold text-sm">⚙️ Réglages (garder la partie)</button>
       <button onclick="closeModal(); openRulesModal();" class="btn-glass w-full py-3 rounded-xl font-bold text-sm">📖 Règles & Points</button>
       <button onclick="leaveTableKeepSaved()" class="w-full py-3 rounded-xl bg-emerald-800/70 border border-emerald-400/30 font-bold text-sm text-white">🏠 Retour à l'accueil (garder la partie)</button>
     </div>
@@ -1785,7 +1822,7 @@ function showGameOverModal(weWon, lastTitle, dealScore) {
 }
 
 /* ============================================================================
-13. INSTALLATION PWA (SILENCIEUSE CÔTÉ RÉGLAGES)
+14. INSTALLATION PWA (SILENCIEUSE) & INITIALISATION
    ============================================================================ */
 let deferredInstallPrompt = null;
 function isStandalone() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
@@ -1823,9 +1860,6 @@ async function triggerPwaInstall() {
   }
 }
 
-/* ============================================================================
-14. INITIALISATION
-   ============================================================================ */
 window.onload = function () {
   updateHeaderBankroll();
   switchTab('screen-play');
