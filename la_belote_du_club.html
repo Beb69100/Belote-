@@ -1,0 +1,2525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>La Belote du Club</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --felt-dark: #0c3523;
+      --felt-mid: #144d33;
+      --felt-light: #1c6644;
+      --gold: #eab308;
+      --gold-light: #fde047;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #061c12;
+      color: #f8fafc;
+    }
+
+    .font-serif-title {
+      font-family: 'Playfair Display', Georgia, serif;
+    }
+
+    /* Tapis vert feutre profond */
+    .felt-bg {
+      background: radial-gradient(circle at 50% 42%, var(--felt-light) 0%, var(--felt-mid) 52%, var(--felt-dark) 100%);
+      position: relative;
+    }
+    .felt-bg::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0.055;
+      pointer-events: none;
+      background-image: radial-gradient(#ffffff 0.7px, transparent 0.7px);
+      background-size: 12px 12px;
+    }
+
+    /* Cartes de jeu très lisibles */
+    .playing-card {
+      background: #fffdf7;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.36);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .playing-card.suit-red { color: #dc2626; }
+    .playing-card.suit-black { color: #0f172a; }
+    .playing-card.trump-card {
+      border-color: #eab308;
+      box-shadow: 0 0 0 1.5px rgba(234, 179, 8, 0.6), 0 4px 10px rgba(0, 0, 0, 0.36);
+    }
+    .playing-card.unplayable {
+      opacity: 0.44;
+      filter: grayscale(25%);
+      transform: translateY(3px);
+    }
+    .playing-card.playable { cursor: pointer; }
+    .playing-card.playable:active { transform: scale(0.97); }
+    .playing-card.selected {
+      transform: translateY(-13px) scale(1.04);
+      border-color: #facc15;
+      box-shadow: 0 0 0 3px #facc15, 0 12px 20px rgba(0, 0, 0, 0.5);
+      z-index: 20;
+    }
+
+    @keyframes cardDrop {
+      0% { opacity: 0; transform: scale(0.76) translateY(-10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .trick-card-anim { animation: cardDrop 0.2s ease-out forwards; }
+
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.75); }
+      50% { box-shadow: 0 0 0 6px rgba(250, 204, 21, 0); }
+    }
+    .active-turn-ring {
+      border-color: #facc15 !important;
+      animation: pulseRing 1.5s infinite;
+    }
+
+    .custom-scroll {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 99px;
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
+      color: #1c1917;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    .btn-gold:active { transform: scale(0.98); }
+
+    .btn-glass {
+      background: rgba(10, 30, 20, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(6px);
+    }
+    .btn-glass:active {
+      background: rgba(10, 30, 20, 0.85);
+      transform: scale(0.98);
+    }
+
+    .nav-btn.active {
+      color: #fde047;
+      background: rgba(250, 204, 21, 0.14);
+      border-color: rgba(250, 204, 21, 0.35);
+    }
+
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translate(-50%, -12px); }
+      100% { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim { animation: toastIn 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="flex justify-center items-center bg-[#061c12]">
+
+  <!-- Conteneur principal Mobile-First (100dvh) -->
+  <div id="app" class="w-full max-w-md h-[100dvh] felt-bg flex flex-col overflow-hidden relative shadow-2xl border-x border-emerald-950/70">
+
+    <!-- ==================== HEADER GLOBAL PERMANENT ==================== -->
+    <header id="global-header" class="bg-black/45 border-b border-white/12 px-3 py-2 flex items-center justify-between gap-2 shrink-0 z-20">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="font-serif-title text-lg font-extrabold text-yellow-300 tracking-wide truncate">La Belote du Club</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="openSettingsModal()" class="flex items-center gap-1 bg-black/40 border border-yellow-400/40 px-2.5 py-1.5 rounded-xl text-xs font-extrabold text-yellow-200" title="Banque de jetons">
+          <span>🪙</span>
+          <span id="header-bankroll">1 500</span>
+        </button>
+        <button onclick="manualSave()" class="btn-glass px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-100 flex items-center gap-1" title="Sauvegarder maintenant">
+          <span>💾</span>
+          <span class="hidden xs:inline sm:inline">Sauvegarder</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast de notification (Sauvegarde / Info) -->
+    <div id="toast-box" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-emerald-900 border border-yellow-400/60 text-yellow-200 text-xs font-extrabold px-4 py-2 rounded-full shadow-xl whitespace-nowrap toast-anim"></div>
+
+    <!-- ==================== ZONE DE CONTENU PRINCIPAL ==================== -->
+    <main class="flex-1 flex flex-col overflow-hidden relative z-10 min-h-0">
+
+      <!-- ===== ONGLET 1 : JOUER (ACCUEIL & TABLES À MISES) ===== -->
+      <section id="screen-play" class="flex-1 flex flex-col p-3.5 overflow-hidden">
+        <div class="flex-1 custom-scroll flex flex-col gap-3 pb-2">
+
+          <!-- Cartes de reprise si partie ou tournoi en cours -->
+          <div id="resume-container" class="hidden flex-col gap-2"></div>
+
+          <!-- Sélecteur de partenaire -->
+          <div class="bg-black/30 border border-yellow-400/30 rounded-2xl p-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-yellow-300">Votre Partenaire (Nord)</span>
+              <span id="partner-mode-badge" class="text-[11px] text-emerald-200/80">Choix libre</span>
+            </div>
+            <select id="play-partner-select" onchange="onPlayPartnerChange()" class="w-full bg-emerald-950 text-white font-semibold p-2.5 rounded-xl border border-emerald-700 text-sm"></select>
+          </div>
+
+          <!-- Tables à mises progressives -->
+          <div class="flex items-center justify-between px-0.5 pt-1">
+            <h2 class="font-serif-title text-lg font-bold text-yellow-200">Tables du Club</h2>
+            <span id="play-target-label" class="text-xs text-emerald-200/80 font-semibold">Partie en 501 pts</span>
+          </div>
+
+          <div id="tables-list" class="flex flex-col gap-2.5"></div>
+
+          <!-- Accès rapide Paramètres & Règles -->
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button onclick="openSettingsModal()" class="btn-glass py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 text-white">
+              <span>⚙️</span> Paramètres & Jetons
+            </button>
+            <button onclick="openRulesModal()" class="btn-glass py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 text-white">
+              <span>📖</span> Règles & Points
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== ONGLET 2 : TOURNOIS ===== -->
+      <section id="screen-tournaments" class="hidden flex-1 flex-col p-3.5 overflow-hidden">
+        <div id="tournaments-content" class="flex-1 custom-scroll flex flex-col gap-3 pb-2"></div>
+      </section>
+
+      <!-- ===== ONGLET 3 : JOUEURS (52 BOTS & AMIS) ===== -->
+      <section id="screen-players" class="hidden flex-1 flex-col p-3.5 overflow-hidden">
+        <!-- Recherche -->
+        <div class="flex gap-2 mb-2.5 shrink-0">
+          <input id="player-search" type="text" oninput="renderPlayersList()" placeholder="Rechercher un joueur ou une ville..." class="flex-1 bg-black/35 border border-white/15 rounded-xl px-3 py-2 text-sm text-white placeholder-emerald-200/50 focus:outline-none focus:border-yellow-400">
+        </div>
+        <!-- Filtres niveau & amis -->
+        <div class="grid grid-cols-5 gap-1.5 mb-2.5 shrink-0">
+          <button id="pf-all" onclick="setPlayerFilter('all')" class="py-1.5 rounded-lg text-[11px] font-bold">Tous</button>
+          <button id="pf-friends" onclick="setPlayerFilter('friends')" class="py-1.5 rounded-lg text-[11px] font-bold">★ Amis</button>
+          <button id="pf-1" onclick="setPlayerFilter('1')" class="py-1.5 rounded-lg text-[11px] font-bold">★☆☆</button>
+          <button id="pf-2" onclick="setPlayerFilter('2')" class="py-1.5 rounded-lg text-[11px] font-bold">★★☆</button>
+          <button id="pf-3" onclick="setPlayerFilter('3')" class="py-1.5 rounded-lg text-[11px] font-bold">★★★</button>
+        </div>
+        <div id="players-count" class="text-[11px] text-emerald-200/80 font-semibold mb-2 shrink-0"></div>
+        <div id="players-list" class="flex-1 custom-scroll flex flex-col gap-2.5 pb-2"></div>
+      </section>
+
+      <!-- ===== ONGLET 4 : STATISTIQUES ===== -->
+      <section id="screen-stats" class="hidden flex-1 flex-col p-3.5 overflow-hidden">
+        <div id="stats-content" class="flex-1 custom-scroll flex flex-col gap-3 pb-2"></div>
+      </section>
+
+      <!-- ===== ÉCRAN 5 : TABLE DE JEU (PLEIN ÉCRAN) ===== -->
+      <section id="screen-game" class="hidden flex-1 flex-col overflow-hidden h-full">
+        <!-- Bandeau supérieur de table -->
+        <div class="bg-black/40 border-b border-white/10 px-2 py-1.5 flex items-center justify-between gap-1.5 shrink-0">
+          <!-- Scores Nous / Eux -->
+          <div class="flex items-center gap-2 bg-black/35 px-2.5 py-1 rounded-xl border border-white/10">
+            <div class="text-center leading-tight">
+              <div class="text-[10px] uppercase text-emerald-300 font-bold">Nous</div>
+              <div id="score-us" class="text-base font-extrabold text-white">0</div>
+            </div>
+            <div class="text-white/30 font-bold">-</div>
+            <div class="text-center leading-tight">
+              <div class="text-[10px] uppercase text-rose-300 font-bold">Eux</div>
+              <div id="score-them" class="text-base font-extrabold text-white">0</div>
+            </div>
+          </div>
+
+          <!-- Badge Atout -->
+          <div id="trump-badge" class="flex items-center gap-1.5 bg-black/35 px-2.5 py-1 rounded-xl border border-yellow-400/35 min-w-[96px] justify-center">
+            <span id="trump-symbol" class="text-xl leading-none">🃏</span>
+            <div class="leading-tight">
+              <div id="trump-label" class="text-[11px] font-bold text-yellow-200">Enchères</div>
+              <div id="trump-taker" class="text-[10px] text-emerald-200/80 truncate max-w-[74px]">Tour 1</div>
+            </div>
+          </div>
+
+          <!-- Actions rapides -->
+          <div class="flex items-center gap-1">
+            <button id="btn-last-trick" onclick="openLastTrickModal()" class="btn-glass px-2 py-1.5 rounded-xl text-[11px] font-bold text-emerald-100 disabled:opacity-40" title="Dernier pli">
+              👁️ Pli
+            </button>
+            <button onclick="openGameMenuModal()" class="btn-glass px-2.5 py-1.5 rounded-xl text-xs font-bold text-white" title="Menu">
+              ☰
+            </button>
+          </div>
+        </div>
+
+        <!-- Infos de la table (Mise ou Tournoi) -->
+        <div id="game-context-bar" class="bg-black/25 text-center py-0.5 text-[10px] font-bold text-yellow-200/90 border-b border-white/5 shrink-0"></div>
+
+        <!-- Zone du tapis -->
+        <div class="flex-1 relative flex flex-col justify-between px-2 py-1 min-h-0">
+          <!-- NORD (Partenaire) -->
+          <div class="flex justify-center items-start relative z-10">
+            <div id="seat-2" onclick="openBotQuickModal(2)" class="flex items-center gap-2 bg-black/35 px-3 py-1 rounded-full border-2 border-white/15 cursor-pointer transition">
+              <div id="avatar-2" class="w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-xs text-white shadow shrink-0"></div>
+              <div class="leading-tight pr-1">
+                <div class="flex items-center gap-1">
+                  <span id="name-2" class="text-xs font-bold text-white">Nord</span>
+                  <span id="friend-2" class="text-yellow-400 text-xs hidden">★</span>
+                  <span id="dealer-2" class="hidden bg-yellow-400 text-stone-900 text-[10px] font-extrabold px-1.5 rounded-full">D</span>
+                </div>
+                <div id="sub-2" class="text-[10px] text-emerald-200/80">Partenaire</div>
+              </div>
+            </div>
+            <div id="bubble-2" class="hidden absolute top-10 left-1/2 -translate-x-1/2 bg-white text-stone-900 text-xs font-extrabold px-3 py-1 rounded-full shadow-lg whitespace-nowrap z-30 border border-yellow-400"></div>
+          </div>
+
+          <!-- MILIEU : OUEST + ZONE CENTRALE + EST -->
+          <div class="flex-1 flex items-center justify-between relative min-h-0 my-0.5">
+            <!-- OUEST -->
+            <div class="relative z-10 flex flex-col items-center">
+              <div id="seat-3" onclick="openBotQuickModal(3)" class="flex flex-col items-center bg-black/35 px-1.5 py-1.5 rounded-2xl border-2 border-white/15 cursor-pointer transition w-[68px]">
+                <div class="relative">
+                  <div id="avatar-3" class="w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-xs text-white shadow"></div>
+                  <span id="dealer-3" class="hidden absolute -top-1 -right-1 bg-yellow-400 text-stone-900 text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center">D</span>
+                </div>
+                <div class="flex items-center gap-0.5 mt-1 max-w-full">
+                  <span id="name-3" class="text-[11px] font-bold text-white truncate">Ouest</span>
+                  <span id="friend-3" class="text-yellow-400 text-[10px] hidden">★</span>
+                </div>
+              </div>
+              <div id="bubble-3" class="hidden absolute left-16 top-1/2 -translate-y-1/2 bg-white text-stone-900 text-xs font-extrabold px-2.5 py-1 rounded-full shadow-lg whitespace-nowrap z-30 border border-yellow-400"></div>
+            </div>
+
+            <!-- ZONE CENTRALE -->
+            <div id="center-table" class="flex-1 h-full relative flex items-center justify-center min-h-[138px]">
+              <div id="retourne-container" class="hidden flex-col items-center gap-1">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-yellow-200 bg-black/35 px-2.5 py-0.5 rounded-full">Carte retournée</div>
+                <div id="retourne-card-slot"></div>
+              </div>
+              <div id="trick-area" class="relative w-[172px] h-[138px]">
+                <div id="trick-slot-2" class="absolute top-0 left-1/2 -translate-x-1/2"></div>
+                <div id="trick-slot-3" class="absolute top-1/2 left-0 -translate-y-1/2"></div>
+                <div id="trick-slot-1" class="absolute top-1/2 right-0 -translate-y-1/2"></div>
+                <div id="trick-slot-0" class="absolute bottom-0 left-1/2 -translate-x-1/2"></div>
+              </div>
+            </div>
+
+            <!-- EST -->
+            <div class="relative z-10 flex flex-col items-center">
+              <div id="seat-1" onclick="openBotQuickModal(1)" class="flex flex-col items-center bg-black/35 px-1.5 py-1.5 rounded-2xl border-2 border-white/15 cursor-pointer transition w-[68px]">
+                <div class="relative">
+                  <div id="avatar-1" class="w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-xs text-white shadow"></div>
+                  <span id="dealer-1" class="hidden absolute -top-1 -right-1 bg-yellow-400 text-stone-900 text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center">D</span>
+                </div>
+                <div class="flex items-center gap-0.5 mt-1 max-w-full">
+                  <span id="name-1" class="text-[11px] font-bold text-white truncate">Est</span>
+                  <span id="friend-1" class="text-yellow-400 text-[10px] hidden">★</span>
+                </div>
+              </div>
+              <div id="bubble-1" class="hidden absolute right-16 top-1/2 -translate-y-1/2 bg-white text-stone-900 text-xs font-extrabold px-2.5 py-1 rounded-full shadow-lg whitespace-nowrap z-30 border border-yellow-400"></div>
+            </div>
+          </div>
+
+          <!-- Bandeau d'état / Bulle Sud -->
+          <div class="flex items-center justify-center min-h-[24px] relative">
+            <div id="status-banner" class="text-xs font-bold text-yellow-200 bg-black/35 px-3 py-0.5 rounded-full border border-white/10 text-center">
+              Préparation de la donne...
+            </div>
+            <div id="bubble-0" class="hidden absolute -top-7 left-1/2 -translate-x-1/2 bg-yellow-400 text-stone-900 text-xs font-extrabold px-3 py-1 rounded-full shadow-lg whitespace-nowrap z-30"></div>
+          </div>
+        </div>
+
+        <!-- ZONE D'ENCHÈRES -->
+        <div id="bidding-controls" class="hidden px-3 pb-2 pt-1.5 bg-black/35 border-t border-white/10 shrink-0"></div>
+
+        <!-- MAIN DU JOUEUR (SUD) - 2 rangées de 4 cartes max -->
+        <div id="seat-0" class="bg-black/35 border-t border-white/15 px-2 pt-1.5 pb-2 shrink-0 transition">
+          <div class="flex items-center justify-between px-1 mb-1">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-bold text-emerald-100">Votre main</span>
+              <span id="dealer-0" class="hidden bg-yellow-400 text-stone-900 text-[10px] font-extrabold px-1.5 rounded-full">Donneur</span>
+            </div>
+            <div id="hand-hint" class="text-[11px] font-semibold text-yellow-200/90"></div>
+          </div>
+          <div id="player-hand" class="grid grid-cols-4 gap-1.5 justify-items-center"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== BARRE DE NAVIGATION INFÉRIEURE ==================== -->
+    <nav id="bottom-nav" class="bg-black/50 border-t border-white/12 px-2 py-1.5 grid grid-cols-4 gap-1.5 shrink-0 z-20">
+      <button id="nav-play" onclick="switchTab('screen-play')" class="nav-btn active flex flex-col items-center justify-center py-1.5 rounded-xl border border-transparent text-emerald-100/80 transition">
+        <span class="text-lg leading-none">🃏</span>
+        <span class="text-[11px] font-bold mt-0.5">Jouer</span>
+      </button>
+      <button id="nav-tournaments" onclick="switchTab('screen-tournaments')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl border border-transparent text-emerald-100/80 transition">
+        <span class="text-lg leading-none">🏆</span>
+        <span class="text-[11px] font-bold mt-0.5">Tournois</span>
+      </button>
+      <button id="nav-players" onclick="switchTab('screen-players')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl border border-transparent text-emerald-100/80 transition">
+        <span class="text-lg leading-none">👥</span>
+        <span class="text-[11px] font-bold mt-0.5">Joueurs</span>
+      </button>
+      <button id="nav-stats" onclick="switchTab('screen-stats')" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl border border-transparent text-emerald-100/80 transition">
+        <span class="text-lg leading-none">📊</span>
+        <span class="text-[11px] font-bold mt-0.5">Stats</span>
+      </button>
+    </nav>
+
+    <!-- ==================== MODALES ==================== -->
+    <div id="modal-overlay" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div id="modal-box" class="bg-emerald-950 border border-yellow-400/35 rounded-2xl w-full max-w-sm max-h-[86dvh] flex flex-col shadow-2xl overflow-hidden"></div>
+    </div>
+
+    <!-- Input caché pour l'import JSON -->
+    <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" onchange="handleImportFile(event)">
+  </div>
+
+<script>
+/* ============================================================================
+   1. POOL DE 52 JOUEURS IA (18 Détente, 18 Club, 16 Stratège)
+   ============================================================================ */
+const RAW_BOTS = [
+  // --- 18 DÉTENTE (Niveau 1) ---
+  ['gerard',    'Gérard',      'Bordeaux',     1, '#0284c7', 'Joue pour le plaisir, toujours de bonne humeur.'],
+  ['monique',   'Monique',     'Tours',        1, '#db2777', 'Souriante et calme, aime les parties tranquilles.'],
+  ['andre',     'André',       'Dijon',        1, '#d97706', 'Tente volontiers sa chance dès le premier tour.'],
+  ['paulette',  'Paulette',    'Limoges',      1, '#7c3aed', 'Joue à l’instinct, sans jamais se presser.'],
+  ['roger',     'Roger',       'Nancy',        1, '#0d9488', 'Fidèle du café du coin, amateur de belote simple.'],
+  ['simone',    'Simone',      'Poitiers',     1, '#e11d48', 'Apprécie les belles cartes et les parties détendues.'],
+  ['marcelle',  'Marcelle',    'Angers',       1, '#9333ea', 'Toujours prête pour une revanche amicale.'],
+  ['lucien',    'Lucien',      'Pau',          1, '#2563eb', 'Aime les coups d’éclat, parfois un peu audacieux.'],
+  ['odette',    'Odette',      'Vannes',       1, '#059669', 'Ne se laisse jamais impressionner par les enchères.'],
+  ['fernand',   'Fernand',     'Béziers',      1, '#ca8a04', 'Joue vite et garde toujours le sourire.'],
+  ['yvonne',    'Yvonne',      'Caen',         1, '#be185d', 'Préfère assurer plutôt que de risquer la chute.'],
+  ['maurice',   'Maurice',     'Troyes',       1, '#0369a1', 'Un compagnon de table jovial et fair-play.'],
+  ['denise',    'Denise',      'Albi',         1, '#6d28d9', 'Aime beaucoup couper quand elle a du jeu.'],
+  ['robert',    'Robert',      'Valence',      1, '#15803d', 'Joue au feeling, idéal pour se détendre.'],
+  ['yvette',    'Yvette',      'La Rochelle',  1, '#b45309', 'Très conviviale, adore les parties en famille.'],
+  ['emile',     'Émile',       'Tarbes',       1, '#1d4ed8', 'Prend souvent à Cœur par superstition.'],
+  ['suzy',      'Suzy',        'Chambéry',     1, '#c026d3', 'Joue léger et ne regrette jamais une carte.'],
+  ['dédé',      'Dédé',        'Marseille',    1, '#ea580c', 'Parle fort, rit beaucoup et joue avec panache.'],
+
+  // --- 18 CLUB (Niveau 2) ---
+  ['marcel',    'Marcel',      'Lyon',         2, '#059669', 'Partenaire fiable qui charge bien quand vous êtes maître.'],
+  ['colette',   'Colette',     'Nantes',       2, '#e11d48', 'Très sérieuse sur les règles, ne rate jamais une belote.'],
+  ['bernard',   'Bernard',     'Lille',        2, '#2563eb', 'Fait tomber les atouts dès qu’il prend la main.'],
+  ['lucette',   'Lucette',     'Toulouse',     2, '#9333ea', 'Joue proprement et défend bien son contrat.'],
+  ['jacques',   'Jacques',     'Rennes',       2, '#0284c7', 'Régulier et appliqué, un vrai joueur de club.'],
+  ['christiane','Christiane',  'Strasbourg',   2, '#db2777', 'Sait reconnaître une bonne main au deuxième tour.'],
+  ['michel',    'Michel',      'Grenoble',     2, '#d97706', 'Solide en défense, ne donne pas ses points facilement.'],
+  ['nicole',    'Nicole',      'Montpellier',  2, '#0f766e', 'Aime tirer ses As rapidement pour sécuriser le pli.'],
+  ['alain',     'Alain',       'Clermont',     2, '#4f46e5', 'Bon partenaire, attentif aux cartes du tapis.'],
+  ['danielle',  'Danielle',    'Reims',        2, '#be123c', 'Équilibrée et patiente, rarement prise en défaut.'],
+  ['patrick',   'Patrick',     'Brest',        2, '#0369a1', 'Joue franc et n’hésite pas à prendre avec le Valet.'],
+  ['martine',   'Martine',     'Avignon',      2, '#7c3aed', 'Très constante, apprécie les tournois du club.'],
+  ['daniel',    'Daniel',      'Orléans',      2, '#15803d', 'Bonne lecture du jeu, partenaire très rassurant.'],
+  ['josiane',   'Josiane',     'Metz',         2, '#b45309', 'Aime défendre et faire chuter les preneurs téméraires.'],
+  ['christian', 'Christian',   'Perpignan',    2, '#1d4ed8', 'Expérimenté, sait quand économiser ses atouts.'],
+  ['michele',   'Michèle',     'Bayonne',      2, '#a21caf', 'Joue avec méthode et respecte toujours le partenaire.'],
+  ['serge',     'Serge',       'Amiens',       2, '#047857', 'Sérieux à la table, efficace sur les fins de mène.'],
+  ['brigitte',  'Brigitte',    'Annecy',       2, '#c2410c', 'Calme et précise, aime les belles enchères.'],
+
+  // --- 16 STRATÈGE (Niveau 3) ---
+  ['jeannine',  'Jeannine',    'Biarritz',     3, '#b45309', 'Compte tous les atouts et protège ses 10 avec malice.'],
+  ['raymond',   'Raymond',     'Nice',         3, '#0f766e', 'Redoutable stratège, ne gâche jamais un atout.'],
+  ['francoise', 'Françoise',   'Aix',          3, '#be123c', 'Mémorise les As tombés et choisit finement au 2e tour.'],
+  ['henri',     'Henri',       'Paris',        3, '#1d4ed8', 'Le pilier du club : précis, calme et difficile à piéger.'],
+  ['rene',      'René',        'Bordeaux',     3, '#065f46', 'Chasse l’atout avec rigueur dès qu’il prend.'],
+  ['madeleine', 'Madeleine',   'Rouen',        3, '#6d28d9', 'Excellente mémoire des couleurs déjà jouées.'],
+  ['claude',    'Claude',      'Toulon',       3, '#0369a1', 'Sait exactement quand charger ou défausser petit.'],
+  ['solange',   'Solange',     'Besançon',     3, '#9f1239', 'Spécialiste des fins de mène et du Dix de der.'],
+  ['georges',   'Georges',     'Nîmes',        3, '#92400e', 'Ne prend jamais à la légère, redoutable en tournoi.'],
+  ['genevieve', 'Geneviève',   'Colmar',       3, '#1e40af', 'Très fine tacticienne, protège parfaitement ses maîtres.'],
+  ['jeanpaul',  'Jean-Paul',   'Saint-Malo',   3, '#115e59', 'Lit le jeu adverse comme un livre ouvert.'],
+  ['therese',   'Thérèse',     'Cannes',       3, '#86198f', 'Imperturbable, maximise chaque pli remporté.'],
+  ['guy',       'Guy',         'Périgueux',    3, '#3730a3', 'Ancien champion régional, jeu très propre.'],
+  ['anne',      'Anne-Marie',  'Chartres',     3, '#9a3412', 'Rarement en chute, gère ses atouts au millimètre.'],
+  ['pierre',    'Pierre',      'Chamonix',     3, '#166534', 'Calculateur précis, redouté sur la Table Royale.'],
+  ['micheline', 'Micheline',   'Vichy',        3, '#881337', 'Ne laisse passer aucune erreur de la défense.']
+];
+
+const LEVEL_LABELS = { 1: 'Détente', 2: 'Club', 3: 'Stratège' };
+
+const BOTS_POOL = RAW_BOTS.map(([id, name, city, level, color, bio]) => ({
+  id,
+  name,
+  city,
+  level,
+  levelLabel: LEVEL_LABELS[level],
+  color,
+  bio,
+  initials: name.replace(/[^A-Za-zÀ-ÿ]/g, '').slice(0, 2).toUpperCase()
+}));
+
+const CASH_TABLES = [
+  { id: 'cafe',     name: 'Table du Café',   bet: 50,   reward: 100,  levels: [1],    badge: '★☆☆ Détente',       desc: 'Ambiance conviviale pour jouer en douceur.' },
+  { id: 'club',     name: 'Table du Club',   bet: 200,  reward: 400,  levels: [2],    badge: '★★☆ Club',          desc: 'Joueurs réguliers et parties équilibrées.' },
+  { id: 'prestige', name: 'Table Prestige',  bet: 500,  reward: 1000, levels: [2, 3], badge: '★★½ Club/Stratège', desc: 'De beaux enjeux face à des joueurs aguerris.' },
+  { id: 'royale',   name: 'Table Royale',    bet: 1000, reward: 2000, levels: [3],    badge: '★★★ Stratège',      desc: 'Le gratin du club pour les gros gains.' }
+];
+
+const TOURNAMENT_DEFS = [
+  {
+    id: 'village',
+    name: 'Tournoi du Village',
+    type: 'bracket',
+    playersCount: 16,
+    teamsCount: 8,
+    levels: [1],
+    levelText: '★☆☆ Détente',
+    entryFee: 100,
+    matchTarget: 301,
+    prizes: { 1: 600, 2: 250, 3: 100, 4: 100 },
+    prizeText: '1er : 600 • 2e : 250 • 3e-4e : 100'
+  },
+  {
+    id: 'regionale',
+    name: 'Coupe Régionale',
+    type: 'bracket',
+    playersCount: 32,
+    teamsCount: 16,
+    levels: [2],
+    levelText: '★★☆ Club',
+    entryFee: 250,
+    matchTarget: 301,
+    prizes: { 1: 2000, 2: 800, 3: 300, 4: 300 },
+    prizeText: '1er : 2 000 • 2e : 800 • 3e-4e : 300'
+  },
+  {
+    id: 'maitres',
+    name: 'Tournoi des Maîtres',
+    type: 'bracket',
+    playersCount: 32,
+    teamsCount: 16,
+    levels: [3],
+    levelText: '★★★ Stratège',
+    entryFee: 600,
+    matchTarget: 301,
+    prizes: { 1: 5500, 2: 2000, 3: 750, 4: 750 },
+    prizeText: '1er : 5 500 • 2e : 2 000 • 3e-4e : 750'
+  },
+  {
+    id: 'championnat',
+    name: 'Grand Championnat',
+    type: 'league',
+    playersCount: 52,
+    teamsCount: 26,
+    roundsTotal: 4,
+    levels: [1, 2, 3],
+    levelText: 'Tous niveaux',
+    entryFee: 400,
+    matchTarget: 301,
+    prizes: { 1: 4000, 2: 2000, 3: 1200, 4: 600, 5: 600 },
+    prizeText: '1er : 4 000 • 2e : 2 000 • 3e : 1 200 • 4e-5e : 600'
+  }
+];
+
+const SUITS = ['S', 'H', 'C', 'D'];
+const SUIT_SYMBOLS = { S: '♠', H: '♥', C: '♣', D: '♦' };
+const SUIT_NAMES   = { S: 'Pique', H: 'Cœur', C: 'Trèfle', D: 'Carreau' };
+const SUIT_COLORS  = { S: 'black', H: 'red', C: 'black', D: 'red' };
+const RANKS = ['7', '8', '9', '10', 'V', 'D', 'R', 'A'];
+const TRUMP_ORDER     = ['7', '8', 'D', 'R', '10', 'A', '9', 'V'];
+const NON_TRUMP_ORDER = ['7', '8', '9', 'V', 'D', 'R', '10', 'A'];
+const TRUMP_POINTS     = { '7': 0, '8': 0, 'D': 3, 'R': 4, '10': 10, 'A': 11, '9': 14, 'V': 20 };
+const NON_TRUMP_POINTS = { '7': 0, '8': 0, '9': 0, 'V': 2, 'D': 3, 'R': 4, '10': 10, 'A': 11 };
+const SPEED_MS = { slow: 1550, normal: 920, fast: 460 };
+
+/* ============================================================================
+   2. STOCKAGE LOCAL & SAUVEGARDE COMPLÈTE (localStorage + JSON)
+   ============================================================================ */
+const STORAGE_KEY = 'belote_du_club_v2';
+
+const DEFAULT_DATA = {
+  bankroll: 1500,
+  settings: {
+    speed: 'normal',
+    confirmPlay: true,
+    sound: true,
+    targetScore: 501
+  },
+  selectedPartnerId: 'random',
+  friends: [],
+  stats: {
+    gamesPlayed: 0,
+    gamesWon: 0,
+    gamesLost: 0,
+    dealsPlayed: 0,
+    bidsTaken: 0,
+    bidsWon: 0,
+    chutesInflicted: 0,
+    belotes: 0,
+    capots: 0,
+    tournamentsPlayed: 0,
+    tournamentPodiums: 0,
+    tournamentTrophies: 0,
+    totalWonChips: 0,
+    biggestWin: 0,
+    currentStreak: 0,
+    bestStreak: 0,
+    partnerStats: {}
+  },
+  savedGame: null,
+  activeTournament: null
+};
+
+let appData = loadAppData();
+
+function loadAppData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    const parsed = JSON.parse(raw);
+    return {
+      bankroll: typeof parsed.bankroll === 'number' ? parsed.bankroll : 1500,
+      settings: { ...DEFAULT_DATA.settings, ...(parsed.settings || {}) },
+      selectedPartnerId: parsed.selectedPartnerId || 'random',
+      friends: Array.isArray(parsed.friends) ? parsed.friends : [],
+      stats: {
+        ...DEFAULT_DATA.stats,
+        ...(parsed.stats || {}),
+        partnerStats: (parsed.stats && parsed.stats.partnerStats) ? parsed.stats.partnerStats : {}
+      },
+      savedGame: parsed.savedGame || null,
+      activeTournament: parsed.activeTournament || null
+    };
+  } catch (e) {
+    return JSON.parse(JSON.stringify(DEFAULT_DATA));
+  }
+}
+
+function serializeGameForSave() {
+  if (!game || game.phase === 'gameEnd') return null;
+  return {
+    mode: game.mode,
+    tableId: game.tableId,
+    tableName: game.tableName,
+    bet: game.bet,
+    reward: game.reward,
+    targetScore: game.targetScore,
+    botIds: [game.players[1].bot.id, game.players[2].bot.id, game.players[3].bot.id],
+    scores: [...game.scores],
+    dealer: game.dealer,
+    phase: game.phase,
+    deck: game.deck,
+    hands: game.hands,
+    retourne: game.retourne,
+    trumpSuit: game.trumpSuit,
+    taker: game.taker,
+    currentTurn: game.currentTurn,
+    bidPasses: game.bidPasses,
+    trick: game.trick,
+    lastTrick: game.lastTrick,
+    tricksWon: [...game.tricksWon],
+    trickPoints: [...game.trickPoints],
+    playedCards: Array.from(game.playedCards),
+    beloteOwner: game.beloteOwner,
+    beloteStage: game.beloteStage,
+    beloteTeam: game.beloteTeam
+  };
+}
+
+function saveAppData(showToastMsg = false) {
+  try {
+    if (game && game.phase !== 'gameEnd') {
+      appData.savedGame = serializeGameForSave();
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    updateHeaderBankroll();
+    if (showToastMsg) {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      showToast(`Sauvegardé à ${hh}:${mm}`);
+    }
+  } catch (e) {
+    if (showToastMsg) showToast('Erreur de sauvegarde locale');
+  }
+}
+
+function manualSave() {
+  saveAppData(true);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast-box');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+}
+
+function formatChips(n) {
+  return Number(n || 0).toLocaleString('fr-FR');
+}
+
+function updateHeaderBankroll() {
+  const el = document.getElementById('header-bankroll');
+  if (el) el.textContent = formatChips(appData.bankroll);
+}
+
+function exportSaveFile() {
+  saveAppData(false);
+  const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `belote-du-club-sauvegarde.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('Fichier de sauvegarde exporté');
+}
+
+function triggerImportFile() {
+  document.getElementById('import-file-input').click();
+}
+
+function handleImportFile(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (typeof parsed.bankroll !== 'number' || !parsed.stats) {
+        showToast('Fichier de sauvegarde invalide');
+        return;
+      }
+      clearAllTimers();
+      game = null;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      appData = loadAppData();
+      updateHeaderBankroll();
+      closeModal();
+      switchTab('screen-play');
+      showToast('Sauvegarde importée avec succès');
+    } catch (e) {
+      showToast('Impossible de lire ce fichier');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+/* ============================================================================
+   3. HELPERS JOUEURS & AUDIO
+   ============================================================================ */
+function getBotById(id) {
+  return BOTS_POOL.find(b => b.id === id) || BOTS_POOL[0];
+}
+function isFriend(botId) { return appData.friends.includes(botId); }
+function toggleFriend(botId) {
+  if (isFriend(botId)) appData.friends = appData.friends.filter(id => id !== botId);
+  else appData.friends.push(botId);
+  saveAppData(false);
+}
+function renderStars(level) { return '★'.repeat(level) + '☆'.repeat(3 - level); }
+
+let audioCtx = null;
+function playSound(type) {
+  if (!appData.settings.sound) return;
+  try {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    if (type === 'card') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.055);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.start(now); osc.stop(now + 0.065);
+    } else if (type === 'trick') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(600, now + 0.12);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.start(now); osc.stop(now + 0.15);
+    } else if (type === 'bid') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.start(now); osc.stop(now + 0.12);
+    } else if (type === 'belote') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587, now);
+      osc.frequency.setValueAtTime(880, now + 0.08);
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now); osc.stop(now + 0.27);
+    }
+  } catch (e) {}
+}
+
+/* ============================================================================
+   4. NAVIGATION ENTRE ONGLETS
+   ============================================================================ */
+let currentTab = 'screen-play';
+let currentPlayerFilter = 'all';
+
+function switchTab(screenId) {
+  currentTab = screenId;
+  ['screen-play', 'screen-tournaments', 'screen-players', 'screen-stats', 'screen-game'].forEach(id => {
+    const el = document.getElementById(id);
+    if (id === screenId) { el.classList.remove('hidden'); el.classList.add('flex'); }
+    else { el.classList.add('hidden'); el.classList.remove('flex'); }
+  });
+
+  const nav = document.getElementById('bottom-nav');
+  if (screenId === 'screen-game') {
+    nav.classList.add('hidden');
+  } else {
+    nav.classList.remove('hidden');
+    ['nav-play', 'nav-tournaments', 'nav-players', 'nav-stats'].forEach(n => {
+      document.getElementById(n).classList.remove('active');
+    });
+    const map = { 'screen-play': 'nav-play', 'screen-tournaments': 'nav-tournaments', 'screen-players': 'nav-players', 'screen-stats': 'nav-stats' };
+    if (map[screenId]) document.getElementById(map[screenId]).classList.add('active');
+  }
+
+  if (screenId === 'screen-play') renderPlayScreen();
+  if (screenId === 'screen-tournaments') renderTournamentsScreen();
+  if (screenId === 'screen-players') renderPlayersList();
+  if (screenId === 'screen-stats') renderStatsScreen();
+}
+
+/* ============================================================================
+   5. ONGLET JOUER (TABLES À MISES & REPRISE)
+   ============================================================================ */
+function renderPlayScreen() {
+  updateHeaderBankroll();
+
+  // Boutons de reprise
+  const resumeBox = document.getElementById('resume-container');
+  const resumeItems = [];
+  if (appData.savedGame) {
+    const sg = appData.savedGame;
+    resumeItems.push(`
+      <button onclick="resumeSavedGame()" class="btn-gold w-full py-3.5 px-4 rounded-2xl font-extrabold text-sm flex items-center justify-between">
+        <span class="flex items-center gap-2">
+          <span class="text-lg">▶️</span>
+          <span class="text-left leading-tight">
+            <div>Reprendre la partie en cours</div>
+            <div class="text-[11px] font-semibold opacity-80">${sg.tableName} • Nous ${sg.scores[0]} - ${sg.scores[1]} Eux</div>
+          </span>
+        </span>
+        <span>›</span>
+      </button>
+    `);
+  }
+  if (appData.activeTournament && !appData.activeTournament.finished) {
+    const t = appData.activeTournament;
+    resumeItems.push(`
+      <button onclick="switchTab('screen-tournaments')" class="w-full py-3 px-4 rounded-2xl bg-emerald-800/80 border border-yellow-400/50 font-extrabold text-sm text-yellow-200 flex items-center justify-between">
+        <span class="flex items-center gap-2">
+          <span class="text-lg">🏆</span>
+          <span>Reprendre : ${t.name}</span>
+        </span>
+        <span>›</span>
+      </button>
+    `);
+  }
+  if (resumeItems.length > 0) {
+    resumeBox.innerHTML = resumeItems.join('');
+    resumeBox.classList.remove('hidden');
+    resumeBox.classList.add('flex');
+  } else {
+    resumeBox.classList.add('hidden');
+    resumeBox.classList.remove('flex');
+  }
+
+  // Sélecteur de partenaire (Aléatoire ou Ami ★)
+  const sel = document.getElementById('play-partner-select');
+  const friends = BOTS_POOL.filter(b => isFriend(b.id));
+  let opts = `<option value="random">🎲 Partenaire aléatoire (niveau de la table)</option>`;
+  if (friends.length > 0) {
+    opts += `<optgroup label="Mes Amis ★">` + friends.map(b =>
+      `<option value="${b.id}" ${appData.selectedPartnerId === b.id ? 'selected' : ''}>★ ${b.name} (${renderStars(b.level)} ${b.levelLabel})</option>`
+    ).join('') + `</optgroup>`;
+  }
+  sel.innerHTML = opts;
+  if (appData.selectedPartnerId !== 'random' && !isFriend(appData.selectedPartnerId)) {
+    appData.selectedPartnerId = 'random';
+  }
+  sel.value = appData.selectedPartnerId;
+  document.getElementById('partner-mode-badge').textContent = friends.length > 0 ? `${friends.length} ami${friends.length > 1 ? 's' : ''}` : 'Ajoutez des amis ★';
+  document.getElementById('play-target-label').textContent = `Partie en ${appData.settings.targetScore} pts`;
+
+  // Liste des 4 tables à mises
+  document.getElementById('tables-list').innerHTML = CASH_TABLES.map(t => {
+    const canAfford = appData.bankroll >= t.bet;
+    return `
+      <div class="bg-black/30 border ${canAfford ? 'border-white/15' : 'border-rose-500/35'} rounded-2xl p-3.5 flex flex-col gap-2">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-extrabold text-base text-white">${t.name}</div>
+            <div class="text-[11px] font-bold text-yellow-300">${t.badge}</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs font-extrabold text-emerald-300">Gain : 🪙 ${formatChips(t.reward)}</div>
+            <div class="text-[11px] text-emerald-100/75">Mise : 🪙 ${formatChips(t.bet)}</div>
+          </div>
+        </div>
+        <p class="text-xs text-emerald-100/80">${t.desc}</p>
+        <button onclick="startCashTable('${t.id}')" class="w-full py-2.5 rounded-xl font-extrabold text-sm ${canAfford ? 'btn-gold' : 'bg-stone-800 text-rose-200 border border-rose-500/40'}">
+          ${canAfford ? `Jouer (Mise 🪙 ${formatChips(t.bet)})` : `Solde insuffisant (Recharger)`}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function onPlayPartnerChange() {
+  appData.selectedPartnerId = document.getElementById('play-partner-select').value;
+  saveAppData(false);
+}
+
+function pickBotsForLevels(levels, excludeIds = []) {
+  const pool = BOTS_POOL.filter(b => levels.includes(b.level) && !excludeIds.includes(b.id));
+  return pool.sort(() => Math.random() - 0.5);
+}
+
+function startCashTable(tableId) {
+  const table = CASH_TABLES.find(t => t.id === tableId);
+  if (!table) return;
+
+  if (appData.bankroll < table.bet) {
+    openInsufficientChipsModal(table.bet);
+    return;
+  }
+
+  // Débiter la mise
+  appData.bankroll -= table.bet;
+
+  // Choisir partenaire + 2 adversaires
+  let partner = null;
+  if (appData.selectedPartnerId !== 'random' && isFriend(appData.selectedPartnerId)) {
+    partner = getBotById(appData.selectedPartnerId);
+  } else {
+    partner = pickBotsForLevels(table.levels)[0];
+  }
+  const opponents = pickBotsForLevels(table.levels, [partner.id]).slice(0, 2);
+
+  startNewGame({
+    mode: 'cash',
+    tableId: table.id,
+    tableName: table.name,
+    bet: table.bet,
+    reward: table.reward,
+    targetScore: appData.settings.targetScore,
+    bots: [opponents[0], partner, opponents[1]]
+  });
+}
+
+function openInsufficientChipsModal(needed) {
+  openModal(`
+    <div class="p-5 text-center">
+      <div class="text-3xl mb-2">🪙</div>
+      <h3 class="font-serif-title text-xl font-bold text-yellow-300 mb-2">Solde insuffisant</h3>
+      <p class="text-sm text-emerald-100/90 mb-5">Il vous faut <b>${formatChips(needed)} jetons</b> (vous en avez ${formatChips(appData.bankroll)}). Vous pouvez recharger votre banque immédiatement.</p>
+      <div class="flex flex-col gap-2.5">
+        <button onclick="rechargeChips(1000); closeModal(); renderPlayScreen();" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">🪙 Recharger +1 000 jetons</button>
+        <button onclick="closeModal()" class="btn-glass w-full py-2.5 rounded-xl font-bold text-sm">Fermer</button>
+      </div>
+    </div>
+  `);
+}
+
+function rechargeChips(amount) {
+  appData.bankroll += amount;
+  saveAppData(false);
+  updateHeaderBankroll();
+  showToast(`+${formatChips(amount)} jetons ajoutés !`);
+}
+
+/* ============================================================================
+   6. ONGLET JOUEURS (52 BOTS, RECHERCHE, FILTRES, AMIS)
+   ============================================================================ */
+function setPlayerFilter(f) {
+  currentPlayerFilter = f;
+  renderPlayersList();
+}
+
+function renderPlayersList() {
+  const search = (document.getElementById('player-search').value || '').trim().toLowerCase();
+  ['all', 'friends', '1', '2', '3'].forEach(k => {
+    const btn = document.getElementById(`pf-${k}`);
+    if (btn) {
+      btn.className = currentPlayerFilter === k
+        ? 'py-1.5 rounded-lg text-[11px] font-extrabold bg-yellow-400 text-stone-900'
+        : 'py-1.5 rounded-lg text-[11px] font-bold btn-glass text-white';
+    }
+  });
+
+  const filtered = BOTS_POOL.filter(b => {
+    if (currentPlayerFilter === 'friends' && !isFriend(b.id)) return false;
+    if (['1', '2', '3'].includes(currentPlayerFilter) && String(b.level) !== currentPlayerFilter) return false;
+    if (search && !b.name.toLowerCase().includes(search) && !b.city.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  document.getElementById('players-count').textContent = `${filtered.length} joueur${filtered.length > 1 ? 's' : ''} affiché${filtered.length > 1 ? 's' : ''} • ${appData.friends.length} ami${appData.friends.length > 1 ? 's' : ''}`;
+
+  const listEl = document.getElementById('players-list');
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="text-center py-10 text-emerald-200/75 text-sm">Aucun joueur trouvé.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(b => {
+    const friend = isFriend(b.id);
+    const ps = appData.stats.partnerStats[b.id] || { played: 0, won: 0 };
+    const statStr = ps.played > 0 ? `${ps.won}/${ps.played} victoires ensemble` : 'Pas encore joué ensemble';
+    return `
+      <div class="bg-black/30 border ${friend ? 'border-yellow-400/50' : 'border-white/10'} rounded-2xl p-3 flex flex-col gap-2">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-11 h-11 rounded-full flex items-center justify-center font-extrabold text-sm text-white shadow shrink-0" style="background:${b.color}">${b.initials}</div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="font-extrabold text-sm text-white truncate">${b.name}</span>
+                <span class="text-[11px] text-yellow-300 font-bold shrink-0">${renderStars(b.level)}</span>
+              </div>
+              <div class="text-[11px] text-emerald-300 font-semibold">${b.city} • ${b.levelLabel}</div>
+              <div class="text-[10px] text-emerald-100/70">${statStr}</div>
+            </div>
+          </div>
+          <button onclick="toggleFriend('${b.id}'); renderPlayersList();" class="p-2 rounded-xl bg-black/30 border border-white/10 text-lg leading-none shrink-0" title="Ami">
+            ${friend ? '<span class="text-yellow-400">★</span>' : '<span class="text-white/35">☆</span>'}
+          </button>
+        </div>
+        <p class="text-[11px] text-emerald-100/80 leading-snug">${b.bio}</p>
+        <button onclick="selectPartnerAndGoPlay('${b.id}')" class="w-full py-2 rounded-xl bg-emerald-800/70 border border-emerald-400/30 text-xs font-bold text-white">
+          Jouer avec ${b.name}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function selectPartnerAndGoPlay(botId) {
+  if (!isFriend(botId)) toggleFriend(botId);
+  appData.selectedPartnerId = botId;
+  saveAppData(false);
+  switchTab('screen-play');
+  showToast(`${getBotById(botId).name} choisi comme partenaire ★`);
+}
+
+/* ============================================================================
+   7. ONGLET TOURNOIS (4 TOURNOIS, ARBRES & CHAMPIONNAT 52 JOUEURS)
+   ============================================================================ */
+function renderTournamentsScreen() {
+  const container = document.getElementById('tournaments-content');
+  if (appData.activeTournament) {
+    renderActiveTournamentView(container);
+    return;
+  }
+
+  const friends = BOTS_POOL.filter(b => isFriend(b.id));
+  const partnerSelectHtml = `
+    <div class="bg-black/30 border border-yellow-400/30 rounded-2xl p-3">
+      <div class="text-xs font-extrabold uppercase tracking-wider text-yellow-300 mb-1.5">Partenaire pour le tournoi</div>
+      <select id="tourn-partner-select" class="w-full bg-emerald-950 text-white font-semibold p-2.5 rounded-xl border border-emerald-700 text-sm">
+        <option value="random">🎲 Partenaire tiré dans le pool du tournoi</option>
+        ${friends.map(b => `<option value="${b.id}" ${appData.selectedPartnerId === b.id ? 'selected' : ''}>★ ${b.name} (${renderStars(b.level)} ${b.levelLabel})</option>`).join('')}
+      </select>
+    </div>
+  `;
+
+  container.innerHTML = partnerSelectHtml + TOURNAMENT_DEFS.map(t => {
+    const canAfford = appData.bankroll >= t.entryFee;
+    const formatDesc = t.type === 'bracket'
+      ? `${t.playersCount} joueurs (${t.teamsCount} équipes) • Élimination directe`
+      : `${t.playersCount} joueurs (${t.teamsCount} équipes) • Championnat 4 manches`;
+    return `
+      <div class="bg-black/30 border border-white/15 rounded-2xl p-3.5 flex flex-col gap-2">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-serif-title text-lg font-bold text-yellow-300">${t.name}</div>
+            <div class="text-[11px] font-bold text-emerald-300">${t.levelText} • Matchs en ${t.matchTarget} pts</div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-xs font-extrabold text-white">Inscription</div>
+            <div class="text-sm font-extrabold text-yellow-300">🪙 ${formatChips(t.entryFee)}</div>
+          </div>
+        </div>
+        <div class="text-xs text-emerald-100/85">${formatDesc}</div>
+        <div class="bg-black/25 rounded-xl px-3 py-2 text-[11px] font-bold text-yellow-200 border border-yellow-400/20">
+          🏆 Gains : ${t.prizeText}
+        </div>
+        <button onclick="joinTournament('${t.id}')" class="w-full py-3 rounded-xl font-extrabold text-sm ${canAfford ? 'btn-gold' : 'bg-stone-800 text-rose-200 border border-rose-500/40'}">
+          ${canAfford ? `S'inscrire (🪙 ${formatChips(t.entryFee)})` : `Solde insuffisant (Recharger)`}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function joinTournament(defId) {
+  const def = TOURNAMENT_DEFS.find(t => t.id === defId);
+  if (!def) return;
+  if (appData.bankroll < def.entryFee) {
+    openInsufficientChipsModal(def.entryFee);
+    return;
+  }
+
+  const selEl = document.getElementById('tourn-partner-select');
+  const chosenPartnerId = selEl ? selEl.value : 'random';
+
+  appData.bankroll -= def.entryFee;
+  appData.stats.tournamentsPlayed++;
+
+  // Sélection du partenaire humain
+  let partnerBot;
+  if (chosenPartnerId !== 'random' && isFriend(chosenPartnerId)) {
+    partnerBot = getBotById(chosenPartnerId);
+  } else {
+    partnerBot = pickBotsForLevels(def.levels)[0];
+  }
+
+  // Constituer les autres bots (compléter avec d'autres niveaux si besoin)
+  const neededBots = def.playersCount - 2; // - humain - partenaire
+  let pool = BOTS_POOL.filter(b => b.id !== partnerBot.id && def.levels.includes(b.level)).sort(() => Math.random() - 0.5);
+  if (pool.length < neededBots) {
+    const extra = BOTS_POOL.filter(b => b.id !== partnerBot.id && !pool.some(p => p.id === b.id)).sort(() => Math.random() - 0.5);
+    pool = [...pool, ...extra];
+  }
+  const selectedBots = pool.slice(0, neededBots);
+
+  // Former les équipes
+  const teams = [{
+    id: 'team_0',
+    isHumanTeam: true,
+    name: `Vous & ${partnerBot.name}`,
+    bot1Id: null,
+    bot2Id: partnerBot.id,
+    avgLevel: partnerBot.level,
+    wins: 0,
+    points: 0
+  }];
+
+  for (let i = 0; i < selectedBots.length; i += 2) {
+    const b1 = selectedBots[i];
+    const b2 = selectedBots[i + 1];
+    teams.push({
+      id: `team_${teams.length}`,
+      isHumanTeam: false,
+      name: `${b1.name} & ${b2.name}`,
+      bot1Id: b1.id,
+      bot2Id: b2.id,
+      avgLevel: (b1.level + b2.level) / 2,
+      wins: 0,
+      points: 0
+    });
+  }
+
+  const tournament = {
+    defId: def.id,
+    name: def.name,
+    type: def.type,
+    matchTarget: def.matchTarget,
+    prizes: def.prizes,
+    teams,
+    roundIndex: 0,
+    roundsTotal: def.type === 'league' ? def.roundsTotal : Math.log2(def.teamsCount),
+    rounds: [],
+    finished: false,
+    finalRank: null,
+    prizeWon: 0
+  };
+
+  if (def.type === 'bracket') {
+    const shuffled = [...teams].sort(() => Math.random() - 0.5);
+    const firstRound = [];
+    for (let i = 0; i < shuffled.length; i += 2) {
+      firstRound.push({ t1: shuffled[i].id, t2: shuffled[i + 1].id, s1: null, s2: null, winner: null });
+    }
+    tournament.rounds.push(firstRound);
+  } else {
+    tournament.rounds.push(buildLeagueRoundPairs(teams));
+  }
+
+  appData.activeTournament = tournament;
+  saveAppData(false);
+  renderTournamentsScreen();
+}
+
+function buildLeagueRoundPairs(teams) {
+  const sorted = [...teams].sort((a, b) => (b.wins - a.wins) || (b.points - a.points) || (Math.random() - 0.5));
+  const matches = [];
+  for (let i = 0; i < sorted.length; i += 2) {
+    matches.push({ t1: sorted[i].id, t2: sorted[i + 1].id, s1: null, s2: null, winner: null });
+  }
+  return matches;
+}
+
+function getTeamById(tourn, teamId) {
+  return tourn.teams.find(t => t.id === teamId);
+}
+
+function getRoundLabel(tourn, idx) {
+  if (tourn.type === 'league') return `Manche ${idx + 1} / ${tourn.roundsTotal}`;
+  const remaining = tourn.teams.length / Math.pow(2, idx);
+  if (remaining === 2) return 'Finale';
+  if (remaining === 4) return 'Demi-finales';
+  if (remaining === 8) return 'Quarts de finale';
+  return '8èmes de finale';
+}
+
+function renderActiveTournamentView(container) {
+  const t = appData.activeTournament;
+  const curRound = t.rounds[t.roundIndex];
+  const humanMatch = curRound ? curRound.find(m => m.t1 === 'team_0' || m.t2 === 'team_0') : null;
+  const oppTeam = humanMatch ? getTeamById(t, humanMatch.t1 === 'team_0' ? humanMatch.t2 : humanMatch.t1) : null;
+
+  let headerHtml = `
+    <div class="bg-black/35 border border-yellow-400/40 rounded-2xl p-3.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="font-serif-title text-xl font-bold text-yellow-300">${t.name}</div>
+          <div class="text-xs text-emerald-200 font-semibold">${t.finished ? 'Tournoi terminé' : getRoundLabel(t, t.roundIndex)} • Matchs en ${t.matchTarget} pts</div>
+        </div>
+        ${!t.finished ? `<button onclick="confirmAbandonTournament()" class="text-[11px] text-rose-300 font-bold underline">Quitter</button>` : ''}
+      </div>
+  `;
+
+  if (t.finished) {
+    headerHtml += `
+      <div class="mt-3 bg-black/30 rounded-xl p-3 text-center border border-yellow-400/30">
+        <div class="text-3xl mb-1">${t.finalRank === 1 ? '🏆' : (t.finalRank <= 3 ? '🥈' : '👏')}</div>
+        <div class="text-lg font-extrabold text-white">Classement final : ${t.finalRank}${t.finalRank === 1 ? 'er' : 'e'}</div>
+        <div class="text-sm font-extrabold text-yellow-300 mt-1">${t.prizeWon > 0 ? `Gain remporté : 🪙 ${formatChips(t.prizeWon)}` : 'Merci pour votre participation !'}</div>
+        <button onclick="closeFinishedTournament()" class="btn-gold w-full mt-3 py-3 rounded-xl font-extrabold text-sm">Retour aux tournois</button>
+      </div>
+    </div>`;
+  } else if (humanMatch && oppTeam) {
+    headerHtml += `
+      <div class="mt-3 bg-black/30 rounded-xl p-3 border border-white/10">
+        <div class="text-[11px] uppercase font-bold text-emerald-300 mb-1">Votre prochain match</div>
+        <div class="text-sm font-extrabold text-white">Vous & ${getBotById(getTeamById(t, 'team_0').bot2Id).name}</div>
+        <div class="text-xs text-yellow-300 font-bold my-0.5">VS</div>
+        <div class="text-sm font-extrabold text-emerald-100">${oppTeam.name}</div>
+        <button onclick="launchTournamentMatch()" class="btn-gold w-full mt-3 py-3 rounded-xl font-extrabold text-sm">
+          🃏 Jouer ce match (${t.matchTarget} pts)
+        </button>
+      </div>
+    </div>`;
+  } else {
+    headerHtml += `</div>`;
+  }
+
+  // Affichage du tableau (Arbre ou Classement général)
+  let boardHtml = '';
+  if (t.type === 'bracket') {
+    boardHtml = t.rounds.map((rnd, rIdx) => `
+      <div class="bg-black/25 border border-white/10 rounded-2xl p-3">
+        <div class="text-xs font-extrabold uppercase text-yellow-200 mb-2">${getRoundLabel(t, rIdx)}</div>
+        <div class="flex flex-col gap-1.5">
+          ${rnd.map(m => {
+            const tm1 = getTeamById(t, m.t1);
+            const tm2 = getTeamById(t, m.t2);
+            const isHuman = m.t1 === 'team_0' || m.t2 === 'team_0';
+            return `
+              <div class="text-xs px-2.5 py-2 rounded-xl border ${isHuman ? 'bg-yellow-400/15 border-yellow-400/50' : 'bg-black/25 border-white/10'} flex items-center justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="${m.winner === m.t1 ? 'font-extrabold text-yellow-300' : 'text-white/85'} truncate">${tm1.name}</div>
+                  <div class="${m.winner === m.t2 ? 'font-extrabold text-yellow-300' : 'text-white/85'} truncate">${tm2.name}</div>
+                </div>
+                <div class="text-right font-extrabold shrink-0">
+                  <div class="${m.winner === m.t1 ? 'text-yellow-300' : 'text-white/60'}">${m.s1 !== null ? m.s1 : '-'}</div>
+                  <div class="${m.winner === m.t2 ? 'text-yellow-300' : 'text-white/60'}">${m.s2 !== null ? m.s2 : '-'}</div>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `).reverse().join('');
+  } else {
+    const ranked = [...t.teams].sort((a, b) => b.wins - a.wins || b.points - a.points);
+    boardHtml = `
+      <div class="bg-black/25 border border-white/10 rounded-2xl p-3">
+        <div class="text-xs font-extrabold uppercase text-yellow-200 mb-2">Classement général (${t.teams.length} équipes)</div>
+        <div class="flex flex-col gap-1.5">
+          ${ranked.map((tm, idx) => `
+            <div class="text-xs px-2.5 py-2 rounded-xl border ${tm.isHumanTeam ? 'bg-yellow-400/20 border-yellow-400/60' : 'bg-black/25 border-white/10'} flex items-center justify-between">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-extrabold text-yellow-300 w-5">${idx + 1}.</span>
+                <span class="font-bold text-white truncate">${tm.name}</span>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="font-extrabold text-emerald-300">${tm.wins}V</span>
+                <span class="text-white/60 ml-1.5">${tm.points} pts</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  container.innerHTML = headerHtml + boardHtml;
+}
+
+function launchTournamentMatch() {
+  const t = appData.activeTournament;
+  if (!t || t.finished) return;
+  const curRound = t.rounds[t.roundIndex];
+  const humanMatch = curRound.find(m => m.t1 === 'team_0' || m.t2 === 'team_0');
+  if (!humanMatch) return;
+
+  const oppTeam = getTeamById(t, humanMatch.t1 === 'team_0' ? humanMatch.t2 : humanMatch.t1);
+  const partnerBot = getBotById(getTeamById(t, 'team_0').bot2Id);
+  const eastBot = getBotById(oppTeam.bot1Id);
+  const westBot = getBotById(oppTeam.bot2Id);
+
+  startNewGame({
+    mode: 'tournament',
+    tableId: t.defId,
+    tableName: `${t.name} • ${getRoundLabel(t, t.roundIndex)}`,
+    bet: 0,
+    reward: 0,
+    targetScore: t.matchTarget,
+    bots: [eastBot, partnerBot, westBot]
+  });
+}
+
+function resolveTournamentAfterHumanMatch(weWon, ourScore, oppScore) {
+  const t = appData.activeTournament;
+  if (!t) return;
+  const curRound = t.rounds[t.roundIndex];
+
+  // Enregistrer le match humain et simuler tous les autres matchs du tour
+  curRound.forEach(m => {
+    const tm1 = getTeamById(t, m.t1);
+    const tm2 = getTeamById(t, m.t2);
+
+    if (m.t1 === 'team_0' || m.t2 === 'team_0') {
+      if (m.t1 === 'team_0') { m.s1 = ourScore; m.s2 = oppScore; m.winner = weWon ? m.t1 : m.t2; }
+      else { m.s2 = ourScore; m.s1 = oppScore; m.winner = weWon ? m.t2 : m.t1; }
+    } else {
+      // Simulation crédible selon le niveau moyen des équipes
+      const prob1 = 0.5 + (tm1.avgLevel - tm2.avgLevel) * 0.14;
+      const win1 = Math.random() < Math.max(0.2, Math.min(0.8, prob1));
+      const winScore = t.matchTarget + Math.floor(Math.random() * 85);
+      const loseScore = Math.max(40, t.matchTarget - 25 - Math.floor(Math.random() * 140));
+      m.s1 = win1 ? winScore : loseScore;
+      m.s2 = win1 ? loseScore : winScore;
+      m.winner = win1 ? m.t1 : m.t2;
+    }
+
+    tm1.points += m.s1;
+    tm2.points += m.s2;
+    if (m.winner === m.t1) tm1.wins++; else tm2.wins++;
+  });
+
+  if (t.type === 'bracket') {
+    if (!weWon) {
+      // Éliminé : calculer le rang selon le tour
+      const remainingBefore = t.teams.length / Math.pow(2, t.roundIndex);
+      const rank = remainingBefore === 2 ? 2 : (remainingBefore === 4 ? 3 : remainingBefore / 2 + 1);
+      finishTournament(t, rank);
+    } else if (curRound.length === 1) {
+      // Finale gagnée !
+      finishTournament(t, 1);
+    } else {
+      // Tour suivant
+      const winners = curRound.map(m => m.winner);
+      const nextRound = [];
+      for (let i = 0; i < winners.length; i += 2) {
+        nextRound.push({ t1: winners[i], t2: winners[i + 1], s1: null, s2: null, winner: null });
+      }
+      t.rounds.push(nextRound);
+      t.roundIndex++;
+    }
+  } else {
+    // Format Championnat (4 manches)
+    if (t.roundIndex + 1 >= t.roundsTotal) {
+      const ranked = [...t.teams].sort((a, b) => b.wins - a.wins || b.points - a.points);
+      const rank = ranked.findIndex(tm => tm.isHumanTeam) + 1;
+      finishTournament(t, rank);
+    } else {
+      t.roundIndex++;
+      t.rounds.push(buildLeagueRoundPairs(t.teams));
+    }
+  }
+
+  saveAppData(false);
+}
+
+function finishTournament(t, rank) {
+  t.finished = true;
+  t.finalRank = rank;
+  const prize = t.prizes[rank] || 0;
+  t.prizeWon = prize;
+
+  if (prize > 0) {
+    appData.bankroll += prize;
+    appData.stats.totalWonChips += prize;
+    if (prize > appData.stats.biggestWin) appData.stats.biggestWin = prize;
+  }
+  if (rank <= 3) appData.stats.tournamentPodiums++;
+  if (rank === 1) appData.stats.tournamentTrophies++;
+  saveAppData(false);
+}
+
+function closeFinishedTournament() {
+  appData.activeTournament = null;
+  saveAppData(false);
+  renderTournamentsScreen();
+}
+
+function confirmAbandonTournament() {
+  openModal(`
+    <div class="p-5 text-center">
+      <h3 class="font-serif-title text-xl font-bold text-yellow-300 mb-2">Abandonner le tournoi ?</h3>
+      <p class="text-sm text-emerald-100/85 mb-5">Vous quitterez ce tournoi sans récompense.</p>
+      <div class="flex gap-2.5">
+        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl btn-glass font-bold text-sm">Annuler</button>
+        <button onclick="appData.activeTournament = null; saveAppData(false); closeModal(); renderTournamentsScreen();" class="flex-1 py-3 rounded-xl bg-rose-600 font-bold text-sm text-white">Abandonner</button>
+      </div>
+    </div>
+  `);
+}
+
+/* ============================================================================
+   8. ONGLET STATISTIQUES
+   ============================================================================ */
+function renderStatsScreen() {
+  const s = appData.stats;
+  const winRate = s.gamesPlayed > 0 ? Math.round((s.gamesWon / s.gamesPlayed) * 100) : 0;
+  const bidRate = s.bidsTaken > 0 ? Math.round((s.bidsWon / s.bidsTaken) * 100) : 0;
+
+  const topPartners = Object.entries(s.partnerStats)
+    .filter(([_, v]) => v.played > 0)
+    .map(([id, v]) => ({ bot: getBotById(id), played: v.played, won: v.won, rate: Math.round((v.won / v.played) * 100) }))
+    .sort((a, b) => b.won - a.won || b.rate - a.rate)
+    .slice(0, 5);
+
+  const partnersHtml = topPartners.length > 0
+    ? topPartners.map(p => `
+        <div class="flex items-center justify-between bg-black/25 px-3 py-2 rounded-xl border border-white/10">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs text-white" style="background:${p.bot.color}">${p.bot.initials}</div>
+            <div>
+              <div class="text-xs font-bold text-white">${p.bot.name} ${isFriend(p.bot.id) ? '<span class="text-yellow-400">★</span>' : ''}</div>
+              <div class="text-[10px] text-emerald-200/80">${p.won} victoire${p.won > 1 ? 's' : ''} / ${p.played}</div>
+            </div>
+          </div>
+          <span class="text-xs font-extrabold text-yellow-300">${p.rate}%</span>
+        </div>`).join('')
+    : `<p class="text-xs text-emerald-200/70 text-center py-2">Terminez une partie pour voir vos meilleurs partenaires.</p>`;
+
+  document.getElementById('stats-content').innerHTML = `
+    <div class="bg-black/30 border border-yellow-400/30 rounded-2xl p-3.5">
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-sm font-bold text-emerald-100">Taux de victoire</span>
+        <span class="text-2xl font-extrabold text-yellow-300">${winRate}%</span>
+      </div>
+      <div class="w-full h-2.5 bg-black/40 rounded-full overflow-hidden">
+        <div class="h-full bg-gradient-to-r from-yellow-500 to-yellow-300 rounded-full" style="width:${winRate}%"></div>
+      </div>
+      <div class="grid grid-cols-3 gap-2 mt-3 text-center">
+        <div class="bg-black/25 rounded-xl py-2"><div class="text-base font-extrabold text-white">${s.gamesPlayed}</div><div class="text-[10px] text-emerald-200/80">Parties</div></div>
+        <div class="bg-black/25 rounded-xl py-2"><div class="text-base font-extrabold text-emerald-400">${s.gamesWon}</div><div class="text-[10px] text-emerald-200/80">Victoires</div></div>
+        <div class="bg-black/25 rounded-xl py-2"><div class="text-base font-extrabold text-yellow-300">${s.currentStreak} <span class="text-[10px] text-white/70">(Max ${s.bestStreak})</span></div><div class="text-[10px] text-emerald-200/80">Série</div></div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5">
+      <div class="bg-black/30 border border-white/10 rounded-2xl p-3">
+        <div class="text-[11px] text-emerald-200/80 font-semibold">Enchères réussies</div>
+        <div class="text-lg font-extrabold text-white">${s.bidsWon} / ${s.bidsTaken}</div>
+        <div class="text-xs text-yellow-300 font-bold">${bidRate}% • ${s.chutesInflicted} chutes infligées</div>
+      </div>
+      <div class="bg-black/30 border border-white/10 rounded-2xl p-3">
+        <div class="text-[11px] text-emerald-200/80 font-semibold">Faits de jeu</div>
+        <div class="text-lg font-extrabold text-white">${s.belotes} Belotes</div>
+        <div class="text-xs text-emerald-300 font-bold">${s.capots} Capot${s.capots > 1 ? 's' : ''}</div>
+      </div>
+      <div class="bg-black/30 border border-white/10 rounded-2xl p-3">
+        <div class="text-[11px] text-emerald-200/80 font-semibold">Tournois</div>
+        <div class="text-lg font-extrabold text-white">${s.tournamentTrophies} 🏆</div>
+        <div class="text-xs text-emerald-300 font-bold">${s.tournamentPodiums} podiums / ${s.tournamentsPlayed}</div>
+      </div>
+      <div class="bg-black/30 border border-white/10 rounded-2xl p-3">
+        <div class="text-[11px] text-emerald-200/80 font-semibold">Finances</div>
+        <div class="text-lg font-extrabold text-yellow-300">🪙 ${formatChips(appData.bankroll)}</div>
+        <div class="text-[11px] text-emerald-200/80">Gagné : ${formatChips(s.totalWonChips)} (Max ${formatChips(s.biggestWin)})</div>
+      </div>
+    </div>
+
+    <div class="bg-black/30 border border-white/10 rounded-2xl p-3.5 flex flex-col gap-2">
+      <div class="text-xs font-extrabold uppercase text-yellow-200">Meilleurs partenaires (Top 5)</div>
+      ${partnersHtml}
+    </div>
+
+    <button onclick="confirmResetStats()" class="py-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs font-bold">
+      Réinitialiser mes statistiques
+    </button>
+  `;
+}
+
+function confirmResetStats() {
+  openModal(`
+    <div class="p-5 text-center">
+      <h3 class="font-serif-title text-xl font-bold text-yellow-300 mb-2">Réinitialiser les stats ?</h3>
+      <p class="text-sm text-emerald-100/85 mb-5">Vos statistiques seront remises à zéro. Vos jetons et vos amis seront conservés.</p>
+      <div class="flex gap-2.5">
+        <button onclick="closeModal()" class="flex-1 py-3 rounded-xl btn-glass font-bold text-sm">Annuler</button>
+        <button onclick="appData.stats = JSON.parse(JSON.stringify(DEFAULT_DATA.stats)); saveAppData(false); closeModal(); renderStatsScreen();" class="flex-1 py-3 rounded-xl bg-rose-600 font-bold text-sm text-white">Réinitialiser</button>
+      </div>
+    </div>
+  `);
+}
+
+/* ============================================================================
+   9. MOTEUR DE BELOTE CLASSIQUE FRANÇAISE
+   ============================================================================ */
+let sessionId = 0;
+let activeTimers = [];
+let game = null;
+
+function schedule(fn, ms) {
+  const sid = sessionId;
+  const t = setTimeout(() => { if (sid === sessionId) fn(); }, ms);
+  activeTimers.push(t);
+  return t;
+}
+
+function clearAllTimers() {
+  sessionId++;
+  activeTimers.forEach(t => clearTimeout(t));
+  activeTimers = [];
+}
+
+function startNewGame({ mode, tableId, tableName, bet, reward, targetScore, bots }) {
+  clearAllTimers();
+  game = {
+    mode,
+    tableId,
+    tableName,
+    bet,
+    reward,
+    targetScore,
+    players: [
+      { seat: 0, isHuman: true, name: 'Vous', bot: null },
+      { seat: 1, isHuman: false, name: bots[0].name, bot: bots[0] },
+      { seat: 2, isHuman: false, name: bots[1].name, bot: bots[1] },
+      { seat: 3, isHuman: false, name: bots[2].name, bot: bots[2] }
+    ],
+    scores: [0, 0],
+    dealer: Math.floor(Math.random() * 4),
+    phase: 'init',
+    deck: [],
+    hands: [[], [], [], []],
+    retourne: null,
+    trumpSuit: null,
+    taker: null,
+    currentTurn: 0,
+    bidPasses: 0,
+    trick: [],
+    lastTrick: null,
+    tricksWon: [0, 0],
+    trickPoints: [0, 0],
+    playedCards: new Set(),
+    beloteOwner: null,
+    beloteStage: 0,
+    beloteTeam: null,
+    selectedCardId: null,
+    busy: false
+  };
+
+  switchTab('screen-game');
+  renderSeatsStatic();
+  startNewDeal();
+}
+
+function resumeSavedGame() {
+  const sg = appData.savedGame;
+  if (!sg) return;
+  clearAllTimers();
+  const bots = sg.botIds.map(id => getBotById(id));
+  game = {
+    mode: sg.mode,
+    tableId: sg.tableId,
+    tableName: sg.tableName,
+    bet: sg.bet,
+    reward: sg.reward,
+    targetScore: sg.targetScore,
+    players: [
+      { seat: 0, isHuman: true, name: 'Vous', bot: null },
+      { seat: 1, isHuman: false, name: bots[0].name, bot: bots[0] },
+      { seat: 2, isHuman: false, name: bots[1].name, bot: bots[1] },
+      { seat: 3, isHuman: false, name: bots[2].name, bot: bots[2] }
+    ],
+    scores: [...sg.scores],
+    dealer: sg.dealer,
+    phase: sg.phase,
+    deck: sg.deck,
+    hands: sg.hands,
+    retourne: sg.retourne,
+    trumpSuit: sg.trumpSuit,
+    taker: sg.taker,
+    currentTurn: sg.currentTurn,
+    bidPasses: sg.bidPasses,
+    trick: sg.trick,
+    lastTrick: sg.lastTrick,
+    tricksWon: [...sg.tricksWon],
+    trickPoints: [...sg.trickPoints],
+    playedCards: new Set(sg.playedCards || []),
+    beloteOwner: sg.beloteOwner,
+    beloteStage: sg.beloteStage,
+    beloteTeam: sg.beloteTeam,
+    selectedCardId: null,
+    busy: false
+  };
+
+  switchTab('screen-game');
+  renderSeatsStatic();
+  renderGameUI();
+  if (game.phase === 'bidding1' || game.phase === 'bidding2') proceedBiddingTurn();
+  else if (game.phase === 'playing') proceedPlayTurn();
+  else startNewDeal();
+}
+
+function createDeck() {
+  const deck = [];
+  for (const suit of SUITS) {
+    for (const rank of RANKS) deck.push({ id: `${rank}_${suit}`, suit, rank });
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+function startNewDeal() {
+  game.deck = createDeck();
+  game.hands = [[], [], [], []];
+  game.trumpSuit = null;
+  game.taker = null;
+  game.trick = [];
+  game.lastTrick = null;
+  game.tricksWon = [0, 0];
+  game.trickPoints = [0, 0];
+  game.playedCards = new Set();
+  game.beloteOwner = null;
+  game.beloteStage = 0;
+  game.beloteTeam = null;
+  game.selectedCardId = null;
+  game.bidPasses = 0;
+  game.busy = false;
+
+  for (let i = 0; i < 4; i++) game.hands[(game.dealer + 1 + i) % 4].push(...game.deck.splice(0, 3));
+  for (let i = 0; i < 4; i++) game.hands[(game.dealer + 1 + i) % 4].push(...game.deck.splice(0, 2));
+
+  game.retourne = game.deck.shift();
+  game.phase = 'bidding1';
+  game.currentTurn = (game.dealer + 1) % 4;
+
+  sortHand(0, null);
+  clearBubbles();
+  renderGameUI();
+  saveAppData(false);
+  playSound('card');
+  proceedBiddingTurn();
+}
+
+function getCardStrength(card, trumpSuit) {
+  return (trumpSuit && card.suit === trumpSuit) ? TRUMP_ORDER.indexOf(card.rank) : NON_TRUMP_ORDER.indexOf(card.rank);
+}
+function getCardPoints(card, trumpSuit) {
+  return (trumpSuit && card.suit === trumpSuit) ? TRUMP_POINTS[card.rank] : NON_TRUMP_POINTS[card.rank];
+}
+function sortHand(seat, trumpSuit) {
+  game.hands[seat].sort((a, b) => {
+    const sd = SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
+    if (sd !== 0) return sd;
+    return getCardStrength(b, trumpSuit) - getCardStrength(a, trumpSuit);
+  });
+}
+
+function handleBid(seat, action, suit = null) {
+  if (seat !== game.currentTurn) return;
+  if (action === 'take') {
+    game.trumpSuit = suit;
+    game.taker = seat;
+    playSound('bid');
+    showBubble(seat, `Je prends ${SUIT_SYMBOLS[suit]} !`);
+    document.getElementById('bidding-controls').classList.add('hidden');
+    setStatus(`${game.players[seat].name} prend à ${SUIT_NAMES[suit]} ${SUIT_SYMBOLS[suit]}`);
+    schedule(() => finishDealingAfterBid(), 850);
+  } else {
+    showBubble(seat, 'Je passe');
+    game.bidPasses++;
+    if (game.bidPasses === 4 && game.phase === 'bidding1') {
+      game.phase = 'bidding2';
+      game.bidPasses = 0;
+      game.currentTurn = (game.dealer + 1) % 4;
+      schedule(() => { clearBubbles(); proceedBiddingTurn(); }, 600);
+    } else if (game.bidPasses === 4 && game.phase === 'bidding2') {
+      setStatus('Personne n’a pris — Nouvelle donne...');
+      document.getElementById('bidding-controls').classList.add('hidden');
+      schedule(() => { game.dealer = (game.dealer + 1) % 4; startNewDeal(); }, 1100);
+    } else {
+      game.currentTurn = (game.currentTurn + 1) % 4;
+      proceedBiddingTurn();
+    }
+  }
+}
+
+function proceedBiddingTurn() {
+  renderGameUI();
+  const p = game.players[game.currentTurn];
+  if (p.isHuman) {
+    setStatus(game.phase === 'bidding1' ? 'À vous de parler (Tour 1)' : 'À vous de parler (Tour 2)');
+    renderBiddingControls();
+  } else {
+    document.getElementById('bidding-controls').classList.add('hidden');
+    setStatus(`${p.name} réfléchit...`);
+    schedule(() => botDoBid(), SPEED_MS[appData.settings.speed]);
+  }
+}
+
+function finishDealingAfterBid() {
+  clearBubbles();
+  game.hands[game.taker].push(game.retourne);
+  for (let i = 0; i < 4; i++) {
+    const seat = (game.dealer + 1 + i) % 4;
+    const count = (seat === game.taker) ? 2 : 3;
+    game.hands[seat].push(...game.deck.splice(0, count));
+    sortHand(seat, game.trumpSuit);
+  }
+  for (let s = 0; s < 4; s++) {
+    if (game.hands[s].some(c => c.suit === game.trumpSuit && c.rank === 'R') &&
+        game.hands[s].some(c => c.suit === game.trumpSuit && c.rank === 'D')) {
+      game.beloteOwner = s;
+      game.beloteTeam = s % 2;
+      break;
+    }
+  }
+  game.phase = 'playing';
+  game.currentTurn = (game.dealer + 1) % 4;
+  playSound('card');
+  saveAppData(false);
+  renderGameUI();
+  proceedPlayTurn();
+}
+
+function getTrickWinnerEntry(trick, trumpSuit) {
+  if (!trick || trick.length === 0) return null;
+  const leadSuit = trick[0].card.suit;
+  let winner = trick[0];
+  for (let i = 1; i < trick.length; i++) {
+    const cur = trick[i];
+    const wT = winner.card.suit === trumpSuit;
+    const cT = cur.card.suit === trumpSuit;
+    if (cT && !wT) winner = cur;
+    else if (cT && wT && getCardStrength(cur.card, trumpSuit) > getCardStrength(winner.card, trumpSuit)) winner = cur;
+    else if (!cT && !wT && cur.card.suit === leadSuit && getCardStrength(cur.card, trumpSuit) > getCardStrength(winner.card, trumpSuit)) winner = cur;
+  }
+  return winner;
+}
+
+function getPlayableCards(hand, trick, trumpSuit, seat) {
+  if (trick.length === 0) return hand;
+  const leadSuit = trick[0].card.suit;
+  const sameSuit = hand.filter(c => c.suit === leadSuit);
+  if (sameSuit.length > 0) {
+    if (leadSuit === trumpSuit) {
+      const trumpsInTrick = trick.filter(t => t.card.suit === trumpSuit);
+      const maxStr = Math.max(...trumpsInTrick.map(t => getCardStrength(t.card, trumpSuit)));
+      const higher = sameSuit.filter(c => getCardStrength(c, trumpSuit) > maxStr);
+      return higher.length > 0 ? higher : sameSuit;
+    }
+    return sameSuit;
+  }
+  const curWin = getTrickWinnerEntry(trick, trumpSuit);
+  if ((curWin.seat % 2) === (seat % 2)) return hand; // Partenaire maître -> libre
+
+  const trumpsInHand = hand.filter(c => c.suit === trumpSuit);
+  if (trumpsInHand.length > 0) {
+    const trumpsInTrick = trick.filter(t => t.card.suit === trumpSuit);
+    if (trumpsInTrick.length > 0) {
+      const maxStr = Math.max(...trumpsInTrick.map(t => getCardStrength(t.card, trumpSuit)));
+      const over = trumpsInHand.filter(c => getCardStrength(c, trumpSuit) > maxStr);
+      return over.length > 0 ? over : trumpsInHand;
+    }
+    return trumpsInHand;
+  }
+  return hand;
+}
+
+function proceedPlayTurn() {
+  renderGameUI();
+  const p = game.players[game.currentTurn];
+  if (p.isHuman) {
+    setStatus('À vous de jouer');
+    updateHandHint();
+  } else {
+    setStatus(`Tour de ${p.name}...`);
+    schedule(() => botPlayCard(), SPEED_MS[appData.settings.speed]);
+  }
+}
+
+function playCard(seat, cardId) {
+  if (game.phase !== 'playing' || seat !== game.currentTurn || game.busy) return;
+  const hand = game.hands[seat];
+  const idx = hand.findIndex(c => c.id === cardId);
+  if (idx === -1) return;
+  const playable = getPlayableCards(hand, game.trick, game.trumpSuit, seat);
+  if (!playable.some(c => c.id === cardId)) return;
+
+  const [card] = hand.splice(idx, 1);
+  game.trick.push({ seat, card });
+  game.playedCards.add(card.id);
+  game.selectedCardId = null;
+  playSound('card');
+
+  if (seat === game.beloteOwner && card.suit === game.trumpSuit && (card.rank === 'R' || card.rank === 'D')) {
+    if (game.beloteStage === 0) { game.beloteStage = 1; showBubble(seat, 'Belote !'); playSound('belote'); }
+    else if (game.beloteStage === 1) { game.beloteStage = 2; showBubble(seat, 'Rebelote ! (+20)'); playSound('belote'); }
+  }
+
+  renderGameUI();
+
+  if (game.trick.length === 4) {
+    game.busy = true;
+    const winEntry = getTrickWinnerEntry(game.trick, game.trumpSuit);
+    const winSeat = winEntry.seat;
+    const winTeam = winSeat % 2;
+    const pts = game.trick.reduce((sum, t) => sum + getCardPoints(t.card, game.trumpSuit), 0);
+    setStatus(`Pli remporté par ${game.players[winSeat].name} (+${pts} pts)`);
+
+    schedule(() => {
+      game.lastTrick = [...game.trick];
+      game.tricksWon[winTeam]++;
+      game.trickPoints[winTeam] += pts;
+      playSound('trick');
+
+      if (game.hands[0].length === 0) {
+        game.trickPoints[winTeam] += 10; // Dix de der
+        game.trick = [];
+        game.busy = false;
+        endDeal();
+      } else {
+        game.trick = [];
+        game.currentTurn = winSeat;
+        game.busy = false;
+        clearBubbles();
+        proceedPlayTurn();
+      }
+    }, Math.max(900, SPEED_MS[appData.settings.speed]));
+  } else {
+    game.currentTurn = (game.currentTurn + 1) % 4;
+    proceedPlayTurn();
+  }
+}
+
+function endDeal() {
+  game.phase = 'dealEnd';
+  const takerTeam = game.taker % 2;
+  const defTeam = 1 - takerTeam;
+  const beloteUs = (game.beloteStage === 2 && game.beloteTeam === 0) ? 20 : 0;
+  const beloteThem = (game.beloteStage === 2 && game.beloteTeam === 1) ? 20 : 0;
+  const beloteTaker = takerTeam === 0 ? beloteUs : beloteThem;
+  const beloteDef = defTeam === 0 ? beloteUs : beloteThem;
+
+  let dealScore = [0, 0];
+  let title = '';
+  let subtitle = '';
+  let isCapot = false;
+  let isChute = false;
+
+  if (game.tricksWon[0] === 8 || game.tricksWon[1] === 8) {
+    isCapot = true;
+    const capotTeam = game.tricksWon[0] === 8 ? 0 : 1;
+    dealScore[capotTeam] = 252 + (capotTeam === 0 ? beloteUs : beloteThem);
+    dealScore[1 - capotTeam] = (1 - capotTeam === 0 ? beloteUs : beloteThem);
+    title = capotTeam === 0 ? 'Capot pour Nous ! 🎉' : 'Capot pour Eux !';
+    subtitle = 'Les 8 plis remportés (252 points)';
+  } else {
+    const takerTotal = game.trickPoints[takerTeam] + beloteTaker;
+    const defTotal = game.trickPoints[defTeam] + beloteDef;
+    if (takerTotal > defTotal) {
+      dealScore[0] = game.trickPoints[0] + beloteUs;
+      dealScore[1] = game.trickPoints[1] + beloteThem;
+      title = takerTeam === 0 ? 'Contrat réussi ! 👏' : 'Ils réussissent leur contrat';
+      subtitle = `${game.players[game.taker].name} avait pris à ${SUIT_NAMES[game.trumpSuit]} ${SUIT_SYMBOLS[game.trumpSuit]}`;
+    } else {
+      isChute = true;
+      dealScore[defTeam] = 162 + beloteDef;
+      dealScore[takerTeam] = beloteTaker;
+      title = takerTeam === 0 ? 'Dedans ! (Chute) 😬' : 'Ils sont dedans ! 🎉';
+      subtitle = '162 points pour la défense';
+    }
+  }
+
+  game.scores[0] += dealScore[0];
+  game.scores[1] += dealScore[1];
+
+  // Stats de donne
+  appData.stats.dealsPlayed++;
+  if (game.taker === 0) {
+    appData.stats.bidsTaken++;
+    if (!isChute) appData.stats.bidsWon++;
+  }
+  if (isChute && takerTeam === 1) appData.stats.chutesInflicted++;
+  if (beloteUs > 0 && game.beloteOwner === 0) appData.stats.belotes++;
+  if (isCapot && game.tricksWon[0] === 8) appData.stats.capots++;
+
+  renderGameUI();
+
+  const gameOver = (game.scores[0] >= game.targetScore || game.scores[1] >= game.targetScore) && game.scores[0] !== game.scores[1];
+  if (gameOver) {
+    game.phase = 'gameEnd';
+    appData.savedGame = null;
+    const weWon = game.scores[0] > game.scores[1];
+    recordGameEndStats(weWon);
+
+    if (game.mode === 'cash' && weWon) {
+      appData.bankroll += game.reward;
+      appData.stats.totalWonChips += game.reward;
+      if (game.reward > appData.stats.biggestWin) appData.stats.biggestWin = game.reward;
+    } else if (game.mode === 'tournament') {
+      resolveTournamentAfterHumanMatch(weWon, game.scores[0], game.scores[1]);
+    }
+    saveAppData(false);
+    showGameOverModal(weWon, title, dealScore);
+  } else {
+    saveAppData(false);
+    showDealSummaryModal(title, subtitle, dealScore, beloteUs, beloteThem);
+  }
+}
+
+function recordGameEndStats(weWon) {
+  const s = appData.stats;
+  s.gamesPlayed++;
+  if (weWon) {
+    s.gamesWon++;
+    s.currentStreak++;
+    if (s.currentStreak > s.bestStreak) s.bestStreak = s.currentStreak;
+  } else {
+    s.gamesLost++;
+    s.currentStreak = 0;
+  }
+  const pid = game.players[2].bot.id;
+  if (!s.partnerStats[pid]) s.partnerStats[pid] = { played: 0, won: 0 };
+  s.partnerStats[pid].played++;
+  if (weWon) s.partnerStats[pid].won++;
+}
+
+/* ============================================================================
+   10. IA DES BOTS (3 NIVEAUX)
+   ============================================================================ */
+function evaluateHandForTrump(hand, suit, extraCard = null) {
+  const cards = extraCard ? [...hand, extraCard] : hand;
+  const trumps = cards.filter(c => c.suit === suit);
+  let score = 0;
+  for (const c of trumps) {
+    if (c.rank === 'V') score += 34;
+    else if (c.rank === '9') score += 22;
+    else if (c.rank === 'A') score += 12;
+    else if (c.rank === '10') score += 9;
+    else if (c.rank === 'R' || c.rank === 'D') score += 6;
+    else score += 4;
+  }
+  if (trumps.some(c => c.rank === 'R') && trumps.some(c => c.rank === 'D')) score += 12;
+  if (trumps.length >= 3) score += (trumps.length - 2) * 8;
+  score += cards.filter(c => c.suit !== suit && c.rank === 'A').length * 10;
+  return score;
+}
+
+function botDoBid() {
+  const seat = game.currentTurn;
+  const bot = game.players[seat].bot;
+  const hand = game.hands[seat];
+  if (game.phase === 'bidding1') {
+    let val = evaluateHandForTrump(hand, game.retourne.suit, game.retourne);
+    if (bot.level === 1) val += (Math.random() * 24 - 12);
+    const thr = bot.level === 3 ? 52 : (bot.level === 2 ? 54 : 50);
+    handleBid(seat, val >= thr ? 'take' : 'pass', game.retourne.suit);
+  } else {
+    let bestSuit = null, bestVal = -1;
+    for (const s of SUITS) {
+      if (s === game.retourne.suit) continue;
+      let val = evaluateHandForTrump(hand, s, null);
+      if (bot.level === 1) val += (Math.random() * 22 - 11);
+      if (val > bestVal) { bestVal = val; bestSuit = s; }
+    }
+    const thr = bot.level === 3 ? 54 : (bot.level === 2 ? 56 : 53);
+    handleBid(seat, bestSuit && bestVal >= thr ? 'take' : 'pass', bestSuit);
+  }
+}
+
+function countRemainingTrumpsOutside(seat) {
+  const trump = game.trumpSuit;
+  const inHand = game.hands[seat].filter(c => c.suit === trump).length;
+  let played = 0;
+  for (const r of RANKS) if (game.playedCards.has(`${r}_${trump}`)) played++;
+  return 8 - inHand - played;
+}
+
+function isMasterCard(card) {
+  const order = card.suit === game.trumpSuit ? TRUMP_ORDER : NON_TRUMP_ORDER;
+  const idx = order.indexOf(card.rank);
+  for (let i = idx + 1; i < order.length; i++) {
+    if (!game.playedCards.has(`${order[i]}_${card.suit}`)) return false;
+  }
+  return true;
+}
+
+function botPlayCard() {
+  const seat = game.currentTurn;
+  const bot = game.players[seat].bot;
+  const hand = game.hands[seat];
+  const playable = getPlayableCards(hand, game.trick, game.trumpSuit, seat);
+  if (playable.length === 1) { playCard(seat, playable[0].id); return; }
+
+  if (bot.level === 1 && Math.random() < 0.30) {
+    playCard(seat, playable[Math.floor(Math.random() * playable.length)].id);
+    return;
+  }
+
+  const trump = game.trumpSuit;
+  const myTeam = seat % 2;
+  const takerTeam = game.taker % 2;
+  let chosen = playable[0];
+
+  if (game.trick.length === 0) {
+    const trumps = playable.filter(c => c.suit === trump);
+    const nonTrumps = playable.filter(c => c.suit !== trump);
+    const oppTrumps = countRemainingTrumpsOutside(seat);
+
+    if (myTeam === takerTeam && trumps.length > 0 && (bot.level < 3 || oppTrumps > 0)) {
+      const sorted = [...trumps].sort((a, b) => getCardStrength(b, trump) - getCardStrength(a, trump));
+      if (isMasterCard(sorted[0]) || trumps.length >= 2) { playCard(seat, sorted[0].id); return; }
+    }
+    const masters = nonTrumps.filter(c => isMasterCard(c));
+    if (masters.length > 0) {
+      playCard(seat, masters.sort((a, b) => getCardPoints(b, trump) - getCardPoints(a, trump))[0].id);
+      return;
+    }
+    if (nonTrumps.length > 0) {
+      const safe = nonTrumps.filter(c => c.rank !== '10');
+      const pool = (bot.level === 3 && safe.length > 0) ? safe : nonTrumps;
+      chosen = pool.sort((a, b) => getCardPoints(a, trump) - getCardPoints(b, trump))[0];
+    } else {
+      chosen = trumps.sort((a, b) => getCardStrength(a, trump) - getCardStrength(b, trump))[0];
+    }
+  } else {
+    const curWin = getTrickWinnerEntry(game.trick, trump);
+    if ((curWin.seat % 2) === myTeam) {
+      const nonTrumps = playable.filter(c => c.suit !== trump);
+      if (nonTrumps.length > 0 && (bot.level >= 2 || Math.random() > 0.4)) {
+        if (game.trick.length === 3 || isMasterCard(curWin.card)) {
+          chosen = [...nonTrumps].sort((a, b) => getCardPoints(b, trump) - getCardPoints(a, trump))[0];
+        } else {
+          chosen = [...nonTrumps].sort((a, b) => getCardPoints(a, trump) - getCardPoints(b, trump))[0];
+        }
+      } else {
+        chosen = [...playable].sort((a, b) => getCardPoints(a, trump) - getCardPoints(b, trump))[0];
+      }
+    } else {
+      const winners = playable.filter(c => getTrickWinnerEntry([...game.trick, { seat, card: c }], trump).seat === seat);
+      if (winners.length > 0) {
+        chosen = game.trick.length === 3
+          ? winners.sort((a, b) => getCardPoints(b, trump) - getCardPoints(a, trump))[0]
+          : winners.sort((a, b) => getCardStrength(a, trump) - getCardStrength(b, trump))[0];
+      } else {
+        chosen = [...playable].sort((a, b) => getCardPoints(a, trump) - getCardPoints(b, trump) || getCardStrength(a, trump) - getCardStrength(b, trump))[0];
+      }
+    }
+  }
+  playCard(seat, chosen.id);
+}
+
+/* ============================================================================
+   11. RENDU DE LA TABLE DE JEU
+   ============================================================================ */
+function renderSeatsStatic() {
+  for (let s = 1; s <= 3; s++) {
+    const bot = game.players[s].bot;
+    const av = document.getElementById(`avatar-${s}`);
+    av.textContent = bot.initials;
+    av.style.backgroundColor = bot.color;
+    document.getElementById(`name-${s}`).textContent = bot.name;
+    if (s === 2) document.getElementById('sub-2').textContent = `Partenaire • ${renderStars(bot.level)}`;
+  }
+  const ctxBar = document.getElementById('game-context-bar');
+  ctxBar.textContent = game.mode === 'cash'
+    ? `${game.tableName} • Gain : 🪙 ${formatChips(game.reward)} • Objectif ${game.targetScore} pts`
+    : `🏆 ${game.tableName} • Objectif ${game.targetScore} pts`;
+  updateFriendStarsOnTable();
+}
+
+function updateFriendStarsOnTable() {
+  if (!game) return;
+  for (let s = 1; s <= 3; s++) {
+    const el = document.getElementById(`friend-${s}`);
+    if (isFriend(game.players[s].bot.id)) el.classList.remove('hidden');
+    else el.classList.add('hidden');
+  }
+}
+
+function setStatus(text) { document.getElementById('status-banner').textContent = text; }
+function showBubble(seat, text) {
+  const el = document.getElementById(`bubble-${seat}`);
+  if (el) { el.textContent = text; el.classList.remove('hidden'); }
+}
+function clearBubbles() {
+  for (let s = 0; s < 4; s++) {
+    const el = document.getElementById(`bubble-${s}`);
+    if (el) el.classList.add('hidden');
+  }
+}
+
+function createCardHTML(card, { size = 'hand', isTrump = false, playable = true, selected = false, onClick = '' } = {}) {
+  const isRed = SUIT_COLORS[card.suit] === 'red';
+  const sym = SUIT_SYMBOLS[card.suit];
+  const colorClass = isRed ? 'suit-red' : 'suit-black';
+  const trumpClass = isTrump ? 'trump-card' : '';
+  const playClass = size === 'hand' ? (playable ? 'playable' : 'unplayable') : '';
+  const selClass = selected ? 'selected' : '';
+
+  if (size === 'hand') {
+    return `
+      <div ${onClick ? `onclick="${onClick}"` : ''} class="playing-card ${colorClass} ${trumpClass} ${playClass} ${selClass} w-full max-w-[86px] h-[88px] sm:h-[98px] p-1.5">
+        <div class="flex items-center justify-between leading-none">
+          <span class="font-extrabold text-xl tracking-tighter">${card.rank}</span>
+          <span class="text-lg">${sym}</span>
+        </div>
+        <div class="text-center text-3xl leading-none my-auto">${sym}</div>
+        ${isTrump ? `<div class="absolute bottom-0.5 right-1 text-[8px] font-extrabold bg-yellow-400 text-stone-900 px-1 rounded">ATOUT</div>` : ''}
+      </div>`;
+  }
+  return `
+    <div class="playing-card trick-card-anim ${colorClass} ${trumpClass} w-[56px] h-[76px] p-1">
+      <div class="flex items-center justify-between leading-none">
+        <span class="font-extrabold text-sm tracking-tighter">${card.rank}</span>
+        <span class="text-xs">${sym}</span>
+      </div>
+      <div class="text-center text-2xl leading-none my-auto">${sym}</div>
+    </div>`;
+}
+
+function renderGameUI() {
+  if (!game) return;
+  document.getElementById('score-us').textContent = game.scores[0];
+  document.getElementById('score-them').textContent = game.scores[1];
+  document.getElementById('btn-last-trick').disabled = !game.lastTrick;
+
+  const symEl = document.getElementById('trump-symbol');
+  const lblEl = document.getElementById('trump-label');
+  const takEl = document.getElementById('trump-taker');
+  if (game.trumpSuit) {
+    symEl.textContent = SUIT_SYMBOLS[game.trumpSuit];
+    symEl.className = `text-2xl leading-none ${SUIT_COLORS[game.trumpSuit] === 'red' ? 'text-red-500' : 'text-white'}`;
+    lblEl.textContent = SUIT_NAMES[game.trumpSuit];
+    takEl.textContent = `Par ${game.players[game.taker].name}`;
+  } else {
+    symEl.textContent = '🃏';
+    symEl.className = 'text-xl leading-none';
+    lblEl.textContent = 'Enchères';
+    takEl.textContent = game.phase === 'bidding1' ? 'Tour 1' : 'Tour 2';
+  }
+
+  for (let s = 0; s < 4; s++) {
+    const dEl = document.getElementById(`dealer-${s}`);
+    if (s === game.dealer) dEl.classList.remove('hidden'); else dEl.classList.add('hidden');
+    const seatEl = document.getElementById(`seat-${s}`);
+    if (s === game.currentTurn && (game.phase === 'playing' || game.phase.startsWith('bidding'))) seatEl.classList.add('active-turn-ring');
+    else seatEl.classList.remove('active-turn-ring');
+  }
+
+  const retCont = document.getElementById('retourne-container');
+  const trickArea = document.getElementById('trick-area');
+  if (game.phase === 'bidding1' || game.phase === 'bidding2') {
+    retCont.classList.remove('hidden'); retCont.classList.add('flex');
+    trickArea.classList.add('hidden');
+    document.getElementById('retourne-card-slot').innerHTML = createCardHTML(game.retourne, { size: 'trick' });
+  } else {
+    retCont.classList.add('hidden'); retCont.classList.remove('flex');
+    trickArea.classList.remove('hidden');
+    for (let s = 0; s < 4; s++) {
+      const entry = game.trick.find(t => t.seat === s);
+      document.getElementById(`trick-slot-${s}`).innerHTML = entry
+        ? createCardHTML(entry.card, { size: 'trick', isTrump: entry.card.suit === game.trumpSuit }) : '';
+    }
+  }
+
+  const handEl = document.getElementById('player-hand');
+  const isHumanTurn = game.phase === 'playing' && game.currentTurn === 0 && !game.busy;
+  const playableIds = isHumanTurn ? new Set(getPlayableCards(game.hands[0], game.trick, game.trumpSuit, 0).map(c => c.id)) : new Set();
+
+  handEl.innerHTML = game.hands[0].map(card => {
+    const canPlay = isHumanTurn && playableIds.has(card.id);
+    return createCardHTML(card, {
+      size: 'hand',
+      isTrump: game.trumpSuit && card.suit === game.trumpSuit,
+      playable: !isHumanTurn || canPlay,
+      selected: game.selectedCardId === card.id,
+      onClick: canPlay ? `onHumanCardTap('${card.id}')` : ''
+    });
+  }).join('');
+
+  updateHandHint();
+}
+
+function updateHandHint() {
+  const hint = document.getElementById('hand-hint');
+  if (!game || game.phase !== 'playing' || game.currentTurn !== 0 || game.busy) { hint.textContent = ''; return; }
+  hint.textContent = appData.settings.confirmPlay
+    ? (game.selectedCardId ? 'Appuyez encore pour jouer' : '1er appui : choisir')
+    : 'Appuyez sur une carte';
+}
+
+function onHumanCardTap(cardId) {
+  if (game.phase !== 'playing' || game.currentTurn !== 0 || game.busy) return;
+  if (appData.settings.confirmPlay) {
+    if (game.selectedCardId === cardId) playCard(0, cardId);
+    else { game.selectedCardId = cardId; renderGameUI(); }
+  } else {
+    playCard(0, cardId);
+  }
+}
+
+function renderBiddingControls() {
+  const box = document.getElementById('bidding-controls');
+  box.classList.remove('hidden');
+  if (game.phase === 'bidding1') {
+    const suit = game.retourne.suit;
+    const isRed = SUIT_COLORS[suit] === 'red';
+    box.innerHTML = `
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="handleBid(0, 'pass')" class="btn-glass py-3 rounded-xl font-extrabold text-sm text-white">Passer</button>
+        <button onclick="handleBid(0, 'take', '${suit}')" class="btn-gold py-3 rounded-xl font-extrabold text-sm flex items-center justify-center gap-1.5">
+          <span>Prendre</span><span class="text-lg ${isRed ? 'text-red-700' : 'text-stone-900'}">${SUIT_SYMBOLS[suit]}</span>
+        </button>
+      </div>`;
+  } else {
+    const others = SUITS.filter(s => s !== game.retourne.suit);
+    box.innerHTML = `
+      <div class="flex flex-col gap-2">
+        <div class="grid grid-cols-3 gap-2">
+          ${others.map(s => `
+            <button onclick="handleBid(0, 'take', '${s}')" class="bg-white text-stone-900 py-2.5 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1 shadow">
+              <span class="text-lg ${SUIT_COLORS[s] === 'red' ? 'text-red-600' : 'text-stone-900'}">${SUIT_SYMBOLS[s]}</span>
+              <span>${SUIT_NAMES[s]}</span>
+            </button>`).join('')}
+        </div>
+        <button onclick="handleBid(0, 'pass')" class="btn-glass w-full py-2 rounded-xl font-bold text-xs text-white">Passer</button>
+      </div>`;
+  }
+}
+
+/* ============================================================================
+   12. MODALES (PARAMÈTRES, RÈGLES, DERNIER PLI, RÉCAPITULATIFS, PROFIL BOT)
+   ============================================================================ */
+function openModal(html) {
+  document.getElementById('modal-box').innerHTML = html;
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+function closeModal() { document.getElementById('modal-overlay').classList.add('hidden'); }
+
+function openSettingsModal() {
+  const s = appData.settings;
+  openModal(`
+    <div class="p-4 border-b border-white/10 flex items-center justify-between">
+      <h3 class="font-serif-title text-xl font-bold text-yellow-300">⚙️ Paramètres</h3>
+      <button onclick="closeModal()" class="text-white/70 text-xl font-bold px-2">✕</button>
+    </div>
+    <div class="p-4 custom-scroll flex flex-col gap-4 text-xs">
+      <!-- Banque de jetons -->
+      <div class="bg-black/30 p-3 rounded-xl border border-yellow-400/35">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-bold text-yellow-200 text-sm">Banque de jetons</span>
+          <span class="font-extrabold text-base text-yellow-300">🪙 ${formatChips(appData.bankroll)}</span>
+        </div>
+        <button onclick="rechargeChips(1000); openSettingsModal();" class="btn-gold w-full py-2.5 rounded-xl font-extrabold text-xs">
+          🪙 Recharger gratuitement (+1 000 jetons)
+        </button>
+      </div>
+
+      <!-- Sauvegarde -->
+      <div class="bg-black/25 p-3 rounded-xl border border-white/10 flex flex-col gap-2">
+        <div class="font-bold text-emerald-200 text-sm">Sauvegarde</div>
+        <button onclick="manualSave()" class="btn-glass w-full py-2.5 rounded-xl font-bold text-white">💾 Sauvegarder maintenant</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportSaveFile()" class="btn-glass py-2 rounded-xl font-bold text-emerald-100">⬇️ Exporter (.json)</button>
+          <button onclick="triggerImportFile()" class="btn-glass py-2 rounded-xl font-bold text-emerald-100">⬆️ Importer (.json)</button>
+        </div>
+      </div>
+
+      <!-- Vitesse -->
+      <div>
+        <div class="font-bold text-emerald-200 mb-1.5">Vitesse des autres joueurs</div>
+        <div class="grid grid-cols-3 gap-2">
+          ${[{ k: 'slow', l: 'Lent' }, { k: 'normal', l: 'Normal' }, { k: 'fast', l: 'Rapide' }].map(o => `
+            <button onclick="updateSetting('speed','${o.k}')" class="py-2 rounded-xl font-bold border ${s.speed === o.k ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">${o.l}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <!-- Confirmation 2 appuis -->
+      <div>
+        <div class="font-bold text-emerald-200 mb-1.5">Confirmation des cartes</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="updateSetting('confirmPlay', true)" class="py-2 rounded-xl font-bold border ${s.confirmPlay ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">2 appuis (Recommandé)</button>
+          <button onclick="updateSetting('confirmPlay', false)" class="py-2 rounded-xl font-bold border ${!s.confirmPlay ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">1 appui direct</button>
+        </div>
+      </div>
+
+      <!-- Score fin de partie rapide -->
+      <div>
+        <div class="font-bold text-emerald-200 mb-1.5">Score des tables classiques</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="updateSetting('targetScore', 501)" class="py-2 rounded-xl font-bold border ${s.targetScore === 501 ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">501 points</button>
+          <button onclick="updateSetting('targetScore', 1001)" class="py-2 rounded-xl font-bold border ${s.targetScore === 1001 ? 'bg-yellow-400 text-stone-900 border-yellow-400' : 'btn-glass text-white border-white/15'}">1 001 points</button>
+        </div>
+      </div>
+
+      <!-- Son -->
+      <div class="flex items-center justify-between bg-black/25 p-3 rounded-xl border border-white/10">
+        <span class="font-bold text-white">🔊 Son discret des cartes</span>
+        <button onclick="updateSetting('sound', ${!s.sound})" class="px-3.5 py-1.5 rounded-lg font-extrabold ${s.sound ? 'bg-emerald-500 text-stone-900' : 'bg-stone-700 text-white'}">
+          ${s.sound ? 'Activé' : 'Désactivé'}
+        </button>
+      </div>
+    </div>
+    <div class="p-3.5 border-t border-white/10">
+      <button onclick="closeModal()" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">Fermer</button>
+    </div>
+  `);
+}
+
+function updateSetting(key, val) {
+  appData.settings[key] = val;
+  saveAppData(false);
+  if (game) updateHandHint();
+  if (currentTab === 'screen-play') renderPlayScreen();
+  openSettingsModal();
+}
+
+function openRulesModal() {
+  openModal(`
+    <div class="p-4 border-b border-white/10 flex items-center justify-between">
+      <h3 class="font-serif-title text-xl font-bold text-yellow-300">📖 Règles & Points</h3>
+      <button onclick="closeModal()" class="text-white/70 text-xl font-bold px-2">✕</button>
+    </div>
+    <div class="p-4 custom-scroll flex flex-col gap-3 text-xs leading-relaxed text-emerald-100">
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-black/30 p-3 rounded-xl border border-yellow-400/30">
+          <div class="font-extrabold text-yellow-300 text-sm mb-1">À l'Atout</div>
+          <div>Valet : <b>20</b> • 9 : <b>14</b></div>
+          <div>As : <b>11</b> • 10 : <b>10</b></div>
+          <div>Roi : <b>4</b> • Dame : <b>3</b></div>
+          <div>8 et 7 : <b>0</b></div>
+        </div>
+        <div class="bg-black/30 p-3 rounded-xl border border-white/10">
+          <div class="font-extrabold text-white text-sm mb-1">Hors Atout</div>
+          <div>As : <b>11</b> • 10 : <b>10</b></div>
+          <div>Roi : <b>4</b> • Dame : <b>3</b></div>
+          <div>Valet : <b>2</b></div>
+          <div>9, 8 et 7 : <b>0</b></div>
+        </div>
+      </div>
+      <div class="bg-black/25 p-3 rounded-xl border border-white/10">
+        <ul class="list-disc pl-4 space-y-1">
+          <li><b>Belote / Rebelote :</b> Roi + Dame d'atout = <b>+20 pts</b> (conservés même en cas de chute).</li>
+          <li><b>Dix de der :</b> +10 pts pour le dernier pli.</li>
+          <li><b>Capot :</b> les 8 plis = <b>252 pts</b>.</li>
+          <li><b>Chute :</b> 162 pts pour la défense si le preneur ne dépasse pas strictement la défense.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="p-3.5 border-t border-white/10">
+      <button onclick="closeModal()" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">Fermer</button>
+    </div>
+  `);
+}
+
+function openLastTrickModal() {
+  if (!game || !game.lastTrick) return;
+  openModal(`
+    <div class="p-4 border-b border-white/10 flex items-center justify-between">
+      <h3 class="font-serif-title text-lg font-bold text-yellow-300">Dernier pli joué</h3>
+      <button onclick="closeModal()" class="text-white/70 text-xl font-bold px-2">✕</button>
+    </div>
+    <div class="p-4 grid grid-cols-2 gap-3 justify-items-center">
+      ${game.lastTrick.map(t => `
+        <div class="flex flex-col items-center gap-1.5 bg-black/25 p-2.5 rounded-xl w-full">
+          <div class="text-xs font-bold text-emerald-200">${game.players[t.seat].name}</div>
+          ${createCardHTML(t.card, { size: 'trick', isTrump: t.card.suit === game.trumpSuit })}
+        </div>`).join('')}
+    </div>
+    <div class="p-3.5 border-t border-white/10">
+      <button onclick="closeModal()" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">Fermer</button>
+    </div>
+  `);
+}
+
+function openGameMenuModal() {
+  openModal(`
+    <div class="p-4 border-b border-white/10 flex items-center justify-between">
+      <h3 class="font-serif-title text-xl font-bold text-yellow-300">Menu de la table</h3>
+      <button onclick="closeModal()" class="text-white/70 text-xl font-bold px-2">✕</button>
+    </div>
+    <div class="p-4 flex flex-col gap-2.5">
+      <button onclick="manualSave(); closeModal();" class="btn-glass w-full py-3 rounded-xl font-bold text-sm">💾 Sauvegarder la partie</button>
+      <button onclick="closeModal(); openSettingsModal();" class="btn-glass w-full py-3 rounded-xl font-bold text-sm">⚙️ Paramètres</button>
+      <button onclick="closeModal(); openRulesModal();" class="btn-glass w-full py-3 rounded-xl font-bold text-sm">📖 Règles & Points</button>
+      <button onclick="leaveTableKeepSaved()" class="w-full py-3 rounded-xl bg-emerald-800/70 border border-emerald-400/30 font-bold text-sm text-white">🏠 Retour à l'accueil (garder la partie)</button>
+    </div>
+    <div class="p-3.5 border-t border-white/10">
+      <button onclick="closeModal()" class="btn-gold w-full py-3 rounded-xl font-extrabold text-sm">Reprendre</button>
+    </div>
+  `);
+}
+
+function leaveTableKeepSaved() {
+  saveAppData(true);
+  clearAllTimers();
+  game = null;
+  closeModal();
+  switchTab('screen-play');
+}
+
+function openBotQuickModal(seat) {
+  if (!game) return;
+  const bot = game.players[seat].bot;
+  const friend = isFriend(bot.id);
+  const role = seat === 2 ? 'Votre Partenaire (Nord)' : (seat === 1 ? 'Adversaire (Est)' : 'Adversaire (Ouest)');
+  openModal(`
+    <div class="p-5 text-center">
+      <div class="w-14 h-14 rounded-full mx-auto flex items-center justify-center font-extrabold text-lg text-white shadow-lg mb-2" style="background:${bot.color}">${bot.initials}</div>
+      <h3 class="font-serif-title text-2xl font-bold text-white">${bot.name}</h3>
+      <div class="text-xs font-bold text-yellow-300">${renderStars(bot.level)} ${bot.levelLabel} • ${bot.city}</div>
+      <div class="text-[11px] text-emerald-300 mt-0.5">${role}</div>
+      <p class="text-xs text-emerald-100/85 mt-3 mb-4 leading-relaxed">${bot.bio}</p>
+      <div class="flex flex-col gap-2">
+        <button onclick="toggleFriend('${bot.id}'); updateFriendStarsOnTable(); openBotQuickModal(${seat});" class="w-full py-3 rounded-xl font-extrabold text-sm ${friend ? 'bg-stone-700 text-white' : 'btn-gold'}">
+          ${friend ? '★ Retirer de mes Amis' : '☆ Ajouter à mes Amis'}
+        </button>
+        <button onclick="closeModal()" class="btn-glass w-full py-2.5 rounded-xl font-bold text-sm">Fermer</button>
+      </div>
+    </div>
+  `);
+}
+
+function showDealSummaryModal(title, subtitle, dealScore, beloteUs, beloteThem) {
+  openModal(`
+    <div class="p-5 text-center">
+      <h3 class="font-serif-title text-2xl font-bold text-yellow-300">${title}</h3>
+      <p class="text-xs text-emerald-200 mt-1 mb-4">${subtitle}</p>
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <div class="bg-black/30 p-3 rounded-xl border border-emerald-400/30">
+          <div class="text-xs font-bold uppercase text-emerald-300">Nous</div>
+          <div class="text-2xl font-extrabold text-white mt-0.5">+${dealScore[0]}</div>
+          ${beloteUs ? `<div class="text-[10px] text-yellow-300 font-bold">dont Belote +20</div>` : ''}
+          <div class="text-xs text-emerald-200/80 mt-1">Total : <b>${game.scores[0]}</b> / ${game.targetScore}</div>
+        </div>
+        <div class="bg-black/30 p-3 rounded-xl border border-rose-400/30">
+          <div class="text-xs font-bold uppercase text-rose-300">Eux</div>
+          <div class="text-2xl font-extrabold text-white mt-0.5">+${dealScore[1]}</div>
+          ${beloteThem ? `<div class="text-[10px] text-yellow-300 font-bold">dont Belote +20</div>` : ''}
+          <div class="text-xs text-rose-200/80 mt-1">Total : <b>${game.scores[1]}</b> / ${game.targetScore}</div>
+        </div>
+      </div>
+      <button onclick="closeModal(); game.dealer=(game.dealer+1)%4; startNewDeal();" class="btn-gold w-full py-3.5 rounded-xl font-extrabold text-base">Donne suivante →</button>
+    </div>
+  `);
+}
+
+function showGameOverModal(weWon, lastTitle, dealScore) {
+  const partner = game.players[2].bot;
+  const friend = isFriend(partner.id);
+  const isTourn = game.mode === 'tournament';
+
+  openModal(`
+    <div class="p-5 text-center">
+      <div class="text-4xl mb-1">${weWon ? '🏆' : '👏'}</div>
+      <h3 class="font-serif-title text-2xl font-extrabold ${weWon ? 'text-yellow-300' : 'text-white'}">
+        ${weWon ? 'Victoire !' : 'Partie terminée'}
+      </h3>
+      <p class="text-xs text-emerald-200 mt-1 mb-3">${lastTitle} (+${dealScore[0]} / +${dealScore[1]})</p>
+
+      ${game.mode === 'cash' && weWon ? `<div class="mb-3 py-2 px-3 rounded-xl bg-yellow-400/20 border border-yellow-400/50 text-yellow-300 font-extrabold text-sm">Gain remporté : 🪙 +${formatChips(game.reward)}</div>` : ''}
+
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <div class="bg-black/35 p-3 rounded-xl border border-yellow-400/40">
+          <div class="text-xs uppercase font-bold text-emerald-300">Nous</div>
+          <div class="text-3xl font-extrabold text-white">${game.scores[0]}</div>
+        </div>
+        <div class="bg-black/35 p-3 rounded-xl border border-white/15">
+          <div class="text-xs uppercase font-bold text-rose-300">Eux</div>
+          <div class="text-3xl font-extrabold text-white">${game.scores[1]}</div>
+        </div>
+      </div>
+
+      <div class="bg-black/25 p-2.5 rounded-xl border border-white/10 mb-4 flex items-center justify-between">
+        <div class="flex items-center gap-2 text-left">
+          <div class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs text-white" style="background:${partner.color}">${partner.initials}</div>
+          <div>
+            <div class="text-xs font-bold text-white">Partenaire : ${partner.name}</div>
+            <div class="text-[10px] text-emerald-200/80">${friend ? 'Dans vos amis ★' : 'Ajouter en ami ?'}</div>
+          </div>
+        </div>
+        <button onclick="toggleFriend('${partner.id}'); showGameOverModal(${weWon}, '${lastTitle.replace(/'/g, "\\'")}', [${dealScore[0]}, ${dealScore[1]}]);" class="px-3 py-1.5 rounded-lg text-xs font-bold ${friend ? 'bg-stone-700 text-white' : 'bg-yellow-400 text-stone-900'}">
+          ${friend ? '★ Ami' : '☆ Ajouter'}
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        ${isTourn
+          ? `<button onclick="closeModal(); game=null; switchTab('screen-tournaments');" class="btn-gold w-full py-3.5 rounded-xl font-extrabold text-sm">🏆 Voir le tableau du tournoi</button>`
+          : `<button onclick="closeModal(); startCashTable('${game.tableId}');" class="btn-gold w-full py-3.5 rounded-xl font-extrabold text-sm">🔄 Rejouer (${game.tableName})</button>
+             <button onclick="closeModal(); game=null; switchTab('screen-play');" class="btn-glass w-full py-3 rounded-xl font-bold text-sm">Retour aux tables</button>`}
+      </div>
+    </div>
+  `);
+}
+
+/* ============================================================================
+   13. INITIALISATION
+   ============================================================================ */
+window.onload = function () {
+  updateHeaderBankroll();
+  switchTab('screen-play');
+};
+</script>
+</body>
+</html>
