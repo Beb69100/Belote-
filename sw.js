@@ -1,7 +1,12 @@
-const CACHE_NAME = 'belote-club-v5';
+const CACHE_NAME = 'belote-club-v6';
 const ASSETS = [
   '/Belote-/',
   '/Belote-/index.html',
+  '/Belote-/style.css',
+  '/Belote-/js/joueurs.js',
+  '/Belote-/js/ia.js',
+  '/Belote-/js/belote.js',
+  '/Belote-/js/app.js',
   '/Belote-/manifest.json',
   '/Belote-/icon-192.png',
   '/Belote-/icon-512.png'
