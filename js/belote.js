@@ -102,7 +102,12 @@ function proceedBiddingTurn() {
   renderGameUI();
   const p = game.players[game.currentTurn];
   if (p.isHuman) { setStatus(game.phase === 'bidding1' ? 'À vous de parler (Tour 1)' : 'À vous de parler (Tour 2)'); renderBiddingControls(); }
-  else { document.getElementById('bidding-controls').classList.add('hidden'); setStatus(`${p.name} réfléchit...`); schedule(() => botDoBid(), SPEED_MS[appData.settings.speed]); }
+  else {
+    document.getElementById('bidding-controls').classList.add('hidden');
+    setStatus(`${p.name} réfléchit...`);
+    const pace = (p.bot && p.bot.traits && typeof p.bot.traits.pace === 'number') ? p.bot.traits.pace : 1;
+    schedule(() => botDoBid(), Math.round(SPEED_MS[appData.settings.speed] * pace));
+  }
 }
 
 function finishDealingAfterBid() {
@@ -163,7 +168,11 @@ function proceedPlayTurn() {
   renderGameUI();
   const p = game.players[game.currentTurn];
   if (p.isHuman) { setStatus('À vous de jouer'); updateHandHint(); }
-  else { setStatus(`Tour de ${p.name}...`); schedule(() => botPlayCard(), SPEED_MS[appData.settings.speed]); }
+  else {
+    setStatus(`Tour de ${p.name}...`);
+    const pace = (p.bot && p.bot.traits && typeof p.bot.traits.pace === 'number') ? p.bot.traits.pace : 1;
+    schedule(() => botPlayCard(), Math.round(SPEED_MS[appData.settings.speed] * pace));
+  }
 }
 
 function playCard(seat, cardId) {

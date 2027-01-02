@@ -380,6 +380,33 @@ function rechargeChips(amount) {
    ============================================================================ */
 function setPlayerFilter(f) { currentPlayerFilter = f; renderPlayersList(); }
 
+function getBotTraitBadges(bot) {
+  const t = (bot && bot.traits) ? bot.traits : {};
+  const badges = [];
+  if (t.favSuit && SUIT_NAMES[t.favSuit] && SUIT_SYMBOLS[t.favSuit]) {
+    badges.push(`Aime ${SUIT_NAMES[t.favSuit]} ${SUIT_SYMBOLS[t.favSuit]}`);
+  }
+  if (t.bidOffset <= -4) badges.push('Audacieux');
+  else if (t.bidOffset >= 4) badges.push('Prudent');
+  if (t.trumpStyle === 'hunter') badges.push("Chasse l'atout");
+  else if (t.trumpStyle === 'saver') badges.push('Économe');
+  if (t.teamPlay === 'generous') badges.push('Bon partenaire');
+  else if (t.teamPlay === 'selfish') badges.push('Joue solo');
+  if (t.leadStyle === 'aces') badges.push('Tire ses As');
+  else if (t.leadStyle === 'protect10') badges.push('Protège ses 10');
+  else if (t.leadStyle === 'bold') badges.push('Agressif');
+  if (t.pace <= 0.85) badges.push('Joue vite');
+  else if (t.pace >= 1.2) badges.push('Posé');
+  if (badges.length === 0) badges.push('Équilibré');
+  return badges.slice(0, 2);
+}
+
+function renderBotTraitBadges(bot, centered = false) {
+  const badges = getBotTraitBadges(bot);
+  if (!badges.length) return '';
+  return `<div class="flex flex-wrap gap-1 ${centered ? 'justify-center mt-2' : ''}">${badges.map(label => `<span class="trait-badge">${label}</span>`).join('')}</div>`;
+}
+
 function renderPlayersList() {
   const search = (document.getElementById('player-search').value || '').trim().toLowerCase();
   ['all', 'friends', '1', '2', '3'].forEach(k => {
@@ -421,6 +448,7 @@ function renderPlayersList() {
             ${friend ? '<span class="text-yellow-400">★</span>' : '<span class="text-white/35">☆</span>'}
           </button>
         </div>
+        ${renderBotTraitBadges(b, false)}
         <p class="text-[11px] text-emerald-100/80 leading-snug">${b.bio}</p>
         <button onclick="selectPartnerAndGoPlay('${b.id}')" class="w-full py-2 rounded-xl bg-emerald-800/70 border border-emerald-400/30 text-xs font-bold text-white">Jouer avec ${b.name}</button>
       </div>
@@ -984,6 +1012,7 @@ function openBotQuickModal(seat) {
       <h3 class="font-serif-title text-2xl font-bold text-white">${bot.name}</h3>
       <div class="text-xs font-bold text-yellow-300">${renderStars(bot.level)} ${bot.levelLabel} • ${bot.city}</div>
       <div class="text-[11px] text-emerald-300 mt-0.5">${role}</div>
+      ${renderBotTraitBadges(bot, true)}
       <p class="text-xs text-emerald-100/85 mt-3 mb-4 leading-relaxed">${bot.bio}</p>
       <div class="flex flex-col gap-2">
         <button onclick="toggleFriend('${bot.id}'); updateFriendStarsOnTable(); openBotQuickModal(${seat});" class="w-full py-3 rounded-xl font-extrabold text-sm ${friend ? 'bg-stone-700 text-white' : 'btn-gold'}">${friend ? '★ Retirer de mes Amis' : '☆ Ajouter à mes Amis'}</button>
