@@ -41,7 +41,8 @@ function resumeSavedGame() {
     scores: [...sg.scores], dealer: sg.dealer, phase: sg.phase, deck: sg.deck, hands: sg.hands, retourne: sg.retourne,
     trumpSuit: sg.trumpSuit, taker: sg.taker, currentTurn: sg.currentTurn, bidPasses: sg.bidPasses, trick: sg.trick, lastTrick: sg.lastTrick,
     tricksWon: [...sg.tricksWon], trickPoints: [...sg.trickPoints], playedCards: new Set(sg.playedCards || []),
-    beloteOwner: sg.beloteOwner, beloteStage: sg.beloteStage, beloteTeam: sg.beloteTeam, selectedCardId: null, busy: false
+    beloteOwner: sg.beloteOwner, beloteStage: sg.beloteStage, beloteTeam: sg.beloteTeam, selectedCardId: null, busy: false,
+    banterCountThisDeal: 0, banterUsedThisTrick: false
   };
   switchTab('screen-game');
   renderSeatsStatic();
@@ -63,6 +64,7 @@ function startNewDeal() {
   game.trick = []; game.lastTrick = null; game.tricksWon = [0, 0]; game.trickPoints = [0, 0];
   game.playedCards = new Set(); game.beloteOwner = null; game.beloteStage = 0; game.beloteTeam = null;
   game.selectedCardId = null; game.bidPasses = 0; game.busy = false;
+  game.banterCountThisDeal = 0; game.banterUsedThisTrick = false;
   for (let i = 0; i < 4; i++) game.hands[(game.dealer + 1 + i) % 4].push(...game.deck.splice(0, 3));
   for (let i = 0; i < 4; i++) game.hands[(game.dealer + 1 + i) % 4].push(...game.deck.splice(0, 2));
   game.retourne = game.deck.shift();
@@ -191,10 +193,11 @@ function playCard(seat, cardId) {
     const winSeat = getTrickWinnerEntry(game.trick, game.trumpSuit).seat, winTeam = winSeat % 2;
     const pts = game.trick.reduce((sum, t) => sum + getCardPoints(t.card, game.trumpSuit), 0);
     setStatus(`Pli remporté par ${game.players[winSeat].name} (+${pts} pts)`);
+    if (typeof triggerTrickBanter === 'function') triggerTrickBanter(game.trick, winSeat, pts);
     schedule(() => {
       game.lastTrick = [...game.trick]; game.tricksWon[winTeam]++; game.trickPoints[winTeam] += pts; playSound('trick');
-      if (game.hands[0].length === 0) { game.trickPoints[winTeam] += 10; game.trick = []; game.busy = false; endDeal(); }
-      else { game.trick = []; game.currentTurn = winSeat; game.busy = false; clearBubbles(); proceedPlayTurn(); }
+      if (game.hands[0].length === 0) { game.trickPoints[winTeam] += 10; game.trick = []; game.busy = false; game.banterUsedThisTrick = false; endDeal(); }
+      else { game.trick = []; game.currentTurn = winSeat; game.busy = false; game.banterUsedThisTrick = false; clearBubbles(true); proceedPlayTurn(); }
     }, Math.max(900, SPEED_MS[appData.settings.speed]));
   } else { game.currentTurn = (game.currentTurn + 1) % 4; proceedPlayTurn(); }
 }
@@ -210,6 +213,7 @@ function endDeal() {
     dealScore[capotTeam] = 252 + (capotTeam === 0 ? beloteUs : beloteThem);
     dealScore[1 - capotTeam] = (1 - capotTeam === 0 ? beloteUs : beloteThem);
     title = capotTeam === 0 ? 'Capot pour Nous ! 🎉' : 'Capot pour Eux !'; subtitle = 'Les 8 plis remportés (252 points)';
+    if (typeof triggerEndDealBanter === 'function') triggerEndDealBanter('capot', capotTeam);
   } else if ((game.trickPoints[takerTeam] + (takerTeam === 0 ? beloteUs : beloteThem)) > (game.trickPoints[defTeam] + (defTeam === 0 ? beloteUs : beloteThem))) {
     dealScore = [game.trickPoints[0] + beloteUs, game.trickPoints[1] + beloteThem];
     title = takerTeam === 0 ? 'Contrat réussi ! 👏' : 'Ils réussissent leur contrat';
@@ -217,6 +221,7 @@ function endDeal() {
   } else {
     isChute = true; dealScore[defTeam] = 162 + (defTeam === 0 ? beloteUs : beloteThem); dealScore[takerTeam] = (takerTeam === 0 ? beloteUs : beloteThem);
     title = takerTeam === 0 ? 'Dedans ! (Chute) 😬' : 'Ils sont dedans ! 🎉'; subtitle = '162 points pour la défense';
+    if (typeof triggerEndDealBanter === 'function') triggerEndDealBanter('chute', defTeam);
   }
   game.scores[0] += dealScore[0]; game.scores[1] += dealScore[1];
   appData.stats.dealsPlayed++;

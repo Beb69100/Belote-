@@ -146,3 +146,36 @@ html, body {
   background: rgba(234, 179, 8, 0.14);
   border: 1px solid rgba(250, 204, 21, 0.30);
 }
+
+#bubble-0, #bubble-1, #bubble-2, #bubble-3 {
+  max-width: min(176px, 54vw);
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+  border-radius: 14px;
+  pointer-events: none;
+}
+
+#bubble-1 {
+  right: 72px;
+  max-width: min(160px, 48vw);
+}
+
+#bubble-3 {
+  left: 72px;
+  max-width: min(160px, 48vw);
+}
+
+#bubble-2 {
+  max-width: min(210px, 72vw);
+}
+
+.bubble-banter {
+  background: #fefce8 !important;
+  color: #1c1917 !important;
+  border-color: #f59e0b !important;
+  font-style: italic;
+  font-weight: 700 !important;
+  font-size: 11px !important;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.38) !important;
+}

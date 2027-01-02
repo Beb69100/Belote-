@@ -5,7 +5,7 @@ const STORAGE_KEY = 'belote_du_club_v2';
 
 const DEFAULT_DATA = {
   bankroll: 1500,
-  settings: { speed: 'normal', confirmPlay: true, sound: true, targetScore: 501 },
+  settings: { speed: 'normal', confirmPlay: true, sound: true, banter: true, targetScore: 501 },
   selectedPartnerId: 'random',
   friends: [],
   stats: {
@@ -853,6 +853,11 @@ function renderSettingsScreen() {
         <span class="font-bold text-white">🔊 Son discret des cartes</span>
         <button onclick="updateSetting('sound', ${!s.sound})" class="px-3.5 py-1.5 rounded-lg font-extrabold ${s.sound ? 'bg-emerald-500 text-stone-900' : 'bg-stone-700 text-white'}">${s.sound ? 'Activé' : 'Désactivé'}</button>
       </div>
+
+      <div class="flex items-center justify-between bg-black/25 p-3 rounded-xl border border-white/10">
+        <span class="font-bold text-white">💬 Répliques à la table</span>
+        <button onclick="updateSetting('banter', ${s.banter === false ? true : false})" class="px-3.5 py-1.5 rounded-lg font-extrabold ${s.banter !== false ? 'bg-emerald-500 text-stone-900' : 'bg-stone-700 text-white'}">${s.banter !== false ? 'Activé' : 'Désactivé'}</button>
+      </div>
     </div>
 
     <button onclick="openRulesModal()" class="btn-glass w-full py-3 rounded-xl font-bold text-xs text-white">
@@ -897,9 +902,134 @@ function updateFriendStarsOnTable() {
   for (let s = 1; s <= 3; s++) document.getElementById(`friend-${s}`).classList.toggle('hidden', !isFriend(game.players[s].bot.id));
 }
 
+const bubbleTimers = [null, null, null, null];
+const officialBubbleActive = [false, false, false, false];
+const banterBubbleActive = [false, false, false, false];
+
 function setStatus(text) { document.getElementById('status-banner').textContent = text; }
-function showBubble(seat, text) { const el = document.getElementById(`bubble-${seat}`); if (el) { el.textContent = text; el.classList.remove('hidden'); } }
-function clearBubbles() { for (let s = 0; s < 4; s++) { const el = document.getElementById(`bubble-${s}`); if (el) el.classList.add('hidden'); } }
+
+function showBubble(seat, text, { isBanter = false, autoHideMs = 0 } = {}) {
+  const el = document.getElementById(`bubble-${seat}`);
+  if (!el) return;
+  if (bubbleTimers[seat]) {
+    clearTimeout(bubbleTimers[seat]);
+    bubbleTimers[seat] = null;
+  }
+  el.textContent = text;
+  el.classList.toggle('bubble-banter', isBanter);
+  el.classList.remove('hidden');
+  officialBubbleActive[seat] = !isBanter;
+  banterBubbleActive[seat] = isBanter;
+  if (autoHideMs > 0) {
+    bubbleTimers[seat] = setTimeout(() => {
+      el.classList.add('hidden');
+      el.classList.remove('bubble-banter');
+      banterBubbleActive[seat] = false;
+      bubbleTimers[seat] = null;
+    }, autoHideMs);
+  }
+}
+
+function clearBubbles(keepBanter = false) {
+  for (let s = 0; s < 4; s++) {
+    if (keepBanter && banterBubbleActive[s]) continue;
+    const el = document.getElementById(`bubble-${s}`);
+    if (el) {
+      el.classList.add('hidden');
+      el.classList.remove('bubble-banter');
+    }
+    if (bubbleTimers[s]) {
+      clearTimeout(bubbleTimers[s]);
+      bubbleTimers[s] = null;
+    }
+    officialBubbleActive[s] = false;
+    banterBubbleActive[s] = false;
+  }
+}
+
+function tryShowBanter(seat, situation, { forceHighProb = false } = {}) {
+  if (!appData || !appData.settings || appData.settings.banter === false) return false;
+  if (typeof pickBanterLine !== 'function') return false;
+  if (!game || !game.players || !game.players[seat] || !game.players[seat].bot) return false;
+  if (officialBubbleActive[seat]) return false;
+  if (typeof game.banterCountThisDeal !== 'number') game.banterCountThisDeal = 0;
+  if (!forceHighProb && game.banterUsedThisTrick) return false;
+  if (game.banterCountThisDeal >= 3) return false;
+
+  const bot = game.players[seat].bot;
+  const tone = bot.tone || 'sympa';
+  const prob = forceHighProb ? 0.75 : (tone === 'discret' ? 0.10 : 0.35);
+  if (Math.random() >= prob) return false;
+
+  const line = pickBanterLine(tone, situation);
+  if (!line) return false;
+
+  game.banterUsedThisTrick = true;
+  game.banterCountThisDeal++;
+  showBubble(seat, line, { isBanter: true, autoHideMs: 2200 });
+  return true;
+}
+
+function triggerTrickBanter(trick, winSeat, pts) {
+  if (!trick || trick.length < 4 || !game || !game.trumpSuit) return;
+  const trump = game.trumpSuit;
+  const leadSuit = trick[0].card.suit;
+  const winEntry = trick.find(t => t.seat === winSeat);
+
+  // 1. Coupe d'un As ou d'un 10 hors atout par l'équipe adverse
+  if (leadSuit !== trump && winEntry && winEntry.card.suit === trump) {
+    const victims = trick.filter(t =>
+      t.card.suit === leadSuit &&
+      (t.card.rank === 'A' || t.card.rank === '10') &&
+      (t.seat % 2) !== (winSeat % 2)
+    );
+    if (victims.length > 0) {
+      const options = [];
+      const victimBot = victims.find(v => game.players[v.seat].bot);
+      if (victimBot) options.push({ seat: victimBot.seat, sit: 'cutVictim' });
+      if (game.players[winSeat].bot) options.push({ seat: winSeat, sit: 'cutAuthor' });
+      if (options.length > 0) {
+        const pick = options[Math.floor(Math.random() * options.length)];
+        tryShowBanter(pick.seat, pick.sit);
+        return;
+      }
+    }
+  }
+
+  // 2. Gros pli (>= 24 pts) remporté par un bot
+  if (pts >= 24 && game.players[winSeat].bot) {
+    tryShowBanter(winSeat, 'bigTrickWin');
+    return;
+  }
+
+  // 3. Beau pli (>= 18 pts) : félicitations du partenaire bot (priorité si humain)
+  const partnerSeat = (winSeat + 2) % 4;
+  if (pts >= 18 && game.players[partnerSeat].bot) {
+    tryShowBanter(partnerSeat, 'partnerNice');
+  }
+}
+
+function triggerEndDealBanter(kind, winningTeam) {
+  if (!game || !game.players) return;
+  if (kind === 'capot') {
+    const botSeats = [1, 2, 3].filter(s => (s % 2) === winningTeam);
+    if (botSeats.length === 0) return;
+    const seat = botSeats[Math.floor(Math.random() * botSeats.length)];
+    tryShowBanter(seat, 'capot', { forceHighProb: true });
+  } else if (kind === 'chute') {
+    const options = [];
+    const defBotSeats = [1, 2, 3].filter(s => (s % 2) === winningTeam);
+    if (defBotSeats.length > 0) {
+      options.push({ seat: defBotSeats[Math.floor(Math.random() * defBotSeats.length)], sit: 'chuteWin' });
+    }
+    if (game.taker !== null && game.players[game.taker] && game.players[game.taker].bot) {
+      options.push({ seat: game.taker, sit: 'chuteLose' });
+    }
+    if (options.length === 0) return;
+    const pick = options[Math.floor(Math.random() * options.length)];
+    tryShowBanter(pick.seat, pick.sit, { forceHighProb: true });
+  }
+}
 
 function createCardHTML(card, { size = 'hand', isTrump = false, playable = true, selected = false, onClick = '' } = {}) {
   const sym = SUIT_SYMBOLS[card.suit], colorClass = SUIT_COLORS[card.suit] === 'red' ? 'suit-red' : 'suit-black';
