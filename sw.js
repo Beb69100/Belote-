@@ -1,4 +1,4 @@
-const CACHE_NAME = 'belote-club-v9';
+const CACHE_NAME = 'belote-club-v10';
 const ASSETS = [
   '/Belote-/',
   '/Belote-/index.html',
