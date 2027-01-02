@@ -16,15 +16,21 @@ const DEFAULT_DATA = {
     partnerStats: {}
   },
   savedGame: null,
-  activeTournament: null
+  activeTournament: null,
+  lastSeenVersion: null
 };
 
+let hasExistingStorage = false;
 let appData = loadAppData();
 
 function loadAppData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    if (!raw) {
+      hasExistingStorage = false;
+      return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    }
+    hasExistingStorage = true;
     const parsed = JSON.parse(raw);
     return {
       bankroll: typeof parsed.bankroll === 'number' ? parsed.bankroll : 1500,
@@ -37,9 +43,11 @@ function loadAppData() {
         partnerStats: (parsed.stats && parsed.stats.partnerStats) ? parsed.stats.partnerStats : {}
       },
       savedGame: parsed.savedGame || null,
-      activeTournament: parsed.activeTournament || null
+      activeTournament: parsed.activeTournament || null,
+      lastSeenVersion: typeof parsed.lastSeenVersion === 'string' ? parsed.lastSeenVersion : null
     };
   } catch (e) {
+    hasExistingStorage = false;
     return JSON.parse(JSON.stringify(DEFAULT_DATA));
   }
 }
@@ -850,6 +858,14 @@ function renderSettingsScreen() {
     <button onclick="openRulesModal()" class="btn-glass w-full py-3 rounded-xl font-bold text-xs text-white">
       📖 Règles & Points de la Belote
     </button>
+
+    ${typeof APP_VERSION !== 'undefined' ? `
+      <div class="pt-1 pb-1 text-center text-[11px] text-emerald-200/70">
+        <span>Version ${APP_VERSION}</span>
+        <span class="mx-1.5 opacity-50">•</span>
+        <button onclick="openReleaseNotesModal()" class="underline text-yellow-300/90 font-semibold">Voir les nouveautés</button>
+      </div>
+    ` : ''}
   `;
 }
 
@@ -1098,9 +1114,59 @@ async function triggerPwaInstall() {
   }
 }
 
+function openReleaseNotesModal() {
+  if (typeof RELEASE_NOTES === 'undefined') return;
+  const itemsHtml = (RELEASE_NOTES.items || []).map(item => `
+    <li class="flex items-start gap-2.5">
+      <span class="text-yellow-300 font-extrabold leading-5 shrink-0">•</span>
+      <span class="leading-relaxed">${item}</span>
+    </li>
+  `).join('');
+  openModal(`
+    <div class="p-4 border-b border-white/10 flex items-center justify-between">
+      <div>
+        <h3 class="font-serif-title text-xl font-bold text-yellow-300">${RELEASE_NOTES.title}</h3>
+        ${RELEASE_NOTES.subtitle ? `<p class="text-[11px] text-emerald-200/80 mt-0.5">${RELEASE_NOTES.subtitle}</p>` : ''}
+      </div>
+      <button onclick="dismissReleaseNotesModal()" class="text-white/70 text-xl font-bold px-2 shrink-0" aria-label="Fermer">✕</button>
+    </div>
+    <div class="p-5 custom-scroll">
+      <ul class="space-y-3.5 text-sm text-emerald-50">
+        ${itemsHtml}
+      </ul>
+    </div>
+    <div class="p-4 border-t border-white/10">
+      <button onclick="dismissReleaseNotesModal()" class="btn-gold w-full py-3.5 rounded-xl font-extrabold text-sm">
+        C'est noté, à table !
+      </button>
+    </div>
+  `);
+}
+
+function dismissReleaseNotesModal() {
+  if (typeof APP_VERSION !== 'undefined') {
+    appData.lastSeenVersion = APP_VERSION;
+    saveAppData(false);
+  }
+  closeModal();
+}
+
+function checkReleaseNotesOnLaunch() {
+  if (typeof APP_VERSION === 'undefined' || typeof RELEASE_NOTES === 'undefined') return;
+  if (!hasExistingStorage) {
+    appData.lastSeenVersion = APP_VERSION;
+    saveAppData(false);
+    return;
+  }
+  if (appData.lastSeenVersion !== APP_VERSION) {
+    openReleaseNotesModal();
+  }
+}
+
 window.onload = function () {
   updateHeaderBankroll();
   switchTab('screen-play');
+  checkReleaseNotesOnLaunch();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
